@@ -350,3 +350,40 @@ def test_a_core_describing_another_robot_is_refused_before_any_write(runtime_dir
             hw.read()
     finally:
         dep.stop()
+
+
+def test_a_served_core_reports_its_health_metrics_and_log_on_the_monitor_channel(runtime_dir):
+    """like_keras A75: like_keras gives the served interface no health; it declares the robot domain's diagnostics, log
+    and metrics (monitor ports), so a client of the core still reads them on lk.facilities, as `lk top` does."""
+    import json
+    import socket
+    import struct
+
+    from like_keras import codec
+    from like_keras.attach import DATA, FACILITIES, FACILITY_PORT, SUB, frame, frames, request
+    from like_keras.component import message_type
+
+    dep, address = serve(f"reports_{os.getpid()}", simulated=False, hz=50)
+    try:
+        _, _, connection = request(address)
+        connection.sendall(frame(SUB, json.dumps([FACILITIES]).encode()))
+        connection.settimeout(0.1)
+        kinds = {codec.schema_hash(message_type(name)): message_type(name) for name in ("std/DiagnosticRecord", "std/Metrics")}
+        seen, buffer, deadline = {}, bytearray(), time.monotonic() + 4.0
+        while time.monotonic() < deadline and len(seen) < 2:
+            try:
+                buffer += connection.recv(1 << 20)
+            except (TimeoutError, socket.timeout):
+                continue
+            for kind, payload in frames(buffer):
+                cls = kinds.get(struct.unpack_from("<Q", payload, 10)[0]) if kind == DATA else None
+                if cls is not None and struct.unpack_from("<H", payload)[0] == FACILITY_PORT:
+                    record = codec.decode(payload[2:], cls)
+                    if record.path.endswith(".hw"):
+                        seen[cls.type_name] = record
+        connection.close()
+    finally:
+        dep.stop()
+    paths = {record.path for record in seen.values()}
+    assert set(seen) == {"std/DiagnosticRecord", "std/Metrics"}, (seen, paths)
+    assert seen["std/DiagnosticRecord"].level == "ok" and "steps" in seen["std/Metrics"].names
