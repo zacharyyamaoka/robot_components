@@ -18,9 +18,10 @@ The standard ports, the same names on every robot component (only their message 
 
     in   set_config       settings to apply (applied once)
     in   request          a get (get_state, get_config, get_status, get_diagnostics) or a utility    CommandRequest
+    in   control          enable (True, the default) / disable: disabled, it never commands its driver   bool
     out  current_state    what it is now, every step (a part's reading, a planner's plan)
     out  current_config   its settings as they read back: first step, after a set_config, a utility or a get_config
-    out  diagnostics      its health, computed by the component itself (dx)                         DiagnosticRecord
+    out  diagnostics      its health, computed by the component itself (dx), ~1 Hz                  DiagnosticRecord
     out  status           its readiness, robot_msgs std.MODES: when it changes, or on get_status    str
     out  response         the answer to `request` ("done" or "refused")                             UserResponse
     and lk.Component's own facility ports `log`, `health` and `metrics`; `health` is derived from `diagnostics`.
@@ -39,6 +40,14 @@ set, every step.
 like_keras is a domain-free subsystem and depends on no robot_msgs; this package is where the robot domain meets it
 (robot_msgs + like_keras, nothing else) — docs/peps/0002.
 
+The inside of the cell (Zach's Sep 4 drawing, docs/explanation/cell.md), box by box:
+
+    my_function()     `step` (a part: its driver's read, behind its Protocol)
+    diagnostics()     `diagnose_now` on a slow cadence (`dx_due`, Config.dx_period_s, ~1 Hz); a part evaluates its
+                      Config.dx spec (robot_components.diagnostics) against the state it saved
+    State Machine     robot_components.status.transition(previous, error, diagnostics level, control, driver status)
+    (Bool) control    the `control` input, held in `state.control_enabled`
+
 WHY `log` / `health` / `metrics` are still lk.Component's (2026-12-10): like_keras's bare Component declares them
 today. Zach: "yes go fully domain owned get rid of facilities"; a later like_keras amendment (A75) removes them from
 the bare Component, and RobotComponent then declares them itself under robotics names (diagnostics, dx).
@@ -53,20 +62,21 @@ from typing import TYPE_CHECKING, Any
 
 from like_keras.component import Component, In, Out, path
 
+from robot_components.diagnostics import Finding, dx_due
+from robot_components.status import transition
+
 if TYPE_CHECKING:
     from robot_msgs.interaction import CommandRequest, UserResponse
     from robot_msgs.std import DiagnosticRecord
 
 WRITE_DRY_RUN = (1.0,)  # CommandRequest.args of a dry run (like_keras.part's convention, kept so both answer alike)
 
-Finding = tuple[str, str, str]  # (level, code, message): one diagnostic rule's verdict; None is healthy
-
 GETS = {"get_state": "current_state", "get_config": "current_config", "get_status": "status",
         "get_diagnostics": "diagnostics"}
 """The get verbs a `request` may carry, and the port each publishes this step (current_state and diagnostics publish
 every step anyway, so their gets only answer "done")."""
 
-STANDARD_INPUTS = ("set_config", "request")
+STANDARD_INPUTS = ("set_config", "request", "control")
 ACTUATOR_INPUTS = ("set_state",)
 STANDARD_OUTPUTS = ("current_state", "current_config", "diagnostics", "status", "response")
 """The ports every robot component has; an actuator part adds `set_state`. A type may add its own after these."""
@@ -75,13 +85,20 @@ STANDARD_OUTPUTS = ("current_state", "current_config", "diagnostics", "status", 
 class RobotComponent(Component):
     """The base of every component of the robotic system. A subclass types its ports and writes `step`; it may
     override the four hooks a part binds to its driver (`read_config`, `apply_config`, `read_status`, `run_utility`).
-    A refusal is held in `state.refusal` and logged, never raised."""
+    A refusal is held in `state.refusal` and logged, never raised.
+
+    `control` False disables it until a True arrives: it applies no set_config, set_state or utility (each is refused
+    and held in `state.refusal` / answered "refused"), while reads, gets and diagnostics keep running, and the status
+    says `maintenance`. A software subclass that commands something reads `self.state.control_enabled` itself."""
 
     @dataclasses.dataclass(frozen=True)
     class Config:
         """What the component is built with (a part: its diagnostic thresholds, never the driver's settings)."""
 
-        stale_steps: int = 3  # steps in a row with the same stamp: stale
+        # WHY ~1 Hz (Zach, 2026-12-10: "in a component callback on like 1 hz or something you almost trigger it to
+        # like compute"; "you only need to compute when you are gonna publish"): every step saves the reading, cheap;
+        # the diagnostics evaluate and publish this often. 0: every step.
+        dx_period_s: float = 1.0
 
     @dataclasses.dataclass
     class State:
@@ -92,11 +109,17 @@ class RobotComponent(Component):
         diagnostics: Any = None  # the last DiagnosticRecord computed
         status: str = ""  # the last status
         refusal: str = ""  # this step's refused set_config or set_state, "" when none
+        control_enabled: bool = True  # the `control` input as last received (enabled until a False arrives)
+        finding: Any = None  # the newest finding a software step returned (a part evaluates its spec instead)
+        diagnosed_at: float | None = None  # now() at the last diagnostics evaluation
         last_stamp: float | None = None
         unchanged_steps: int = 0
 
     set_config = In(object, optional=True, fresh=True)
     request = In("interaction/CommandRequest", optional=True, fresh=True)
+    # WHY the value is held in state (the drawing's "(Bool) control"): enable is a level, not an event; a component
+    # whose disable was sent once stays disabled until it is enabled. Default True, so wiring without it is unchanged.
+    control = In(bool, optional=True, fresh=True)
     current_state = Out(object)
     current_config = Out(object)
     diagnostics = Out("std/DiagnosticRecord")
@@ -134,6 +157,11 @@ class RobotComponent(Component):
         """`DiagnosticRecord.path`: this component's path (a part: its driver's name)."""
         return path(self)
 
+    def diagnose_now(self) -> Finding | None:
+        """The diagnostics() box, called only when the diagnostics are due: the finding from what the component saved.
+        A software component's is the newest finding its `step` returned; a part evaluates its spec."""
+        return self.state.finding
+
     # ------------------------------------------------------------------------------------------ the step
 
     def activate(self) -> None:
@@ -142,17 +170,24 @@ class RobotComponent(Component):
 
     def forward(self, **inputs: Any) -> tuple[Any, ...]:
         self.state.refusal = ""
+        if inputs.get("control") is not None:
+            self.state.control_enabled = bool(inputs["control"])
         publish: set[str] = set()
         request = inputs.get("request")
         response = self._answer(request, publish) if request is not None else None
         ran_utility = response is not None and "get" not in response.header.meta
         config = self._config_after(inputs.get("set_config"), due=ran_utility or "current_config" in publish)
         values, finding, error = self.step(inputs, publish, changed=ran_utility or config is not None)
+        self.state.finding = finding
         if values.get("current_state") is not None:
             self.state.current_state = values["current_state"]
-        status = self._status(publish)
+        due = dx_due(self.now(), self.state.diagnosed_at, self.config.dx_period_s) or "diagnostics" in publish
+        finding = self._finding(error) if due else None
+        status = self._status(publish, error=error, level=finding[0] if due else self._held_level())
+        if not due and status is not None:  # WHY: the record carries the mode, so a new status re-evaluates now
+            due, finding = True, self._finding(error)
         values.update(current_config=config, status=status, response=response,
-                      diagnostics=self._diagnose(finding, error))
+                      diagnostics=self._diagnose(finding) if due else None)
         return tuple(values.get(name) for name in type(self)._lk_outs)
 
     # ------------------------------------------------------------------------------------------ shared pieces
@@ -182,6 +217,9 @@ class RobotComponent(Component):
             publish.add(GETS[verb])
             return UserResponse(header=Header(**header, meta={"get": GETS[verb]}), request_id=request.request_id,
                                 status="done", text=f"{GETS[verb]} is published this step")
+        if not self.state.control_enabled:  # WHY dry runs too: one rule a person can hold, "disabled runs nothing"
+            return UserResponse(header=Header(**header, meta={"utility": verb}), request_id=request.request_id,
+                                status="refused", text=f"{verb} refused: control is disabled")
         try:
             result = self.run_utility(verb, dry_run=tuple(request.args[:1]) == WRITE_DRY_RUN)
         except (KeyError, ValueError, TypeError) as error:  # an unknown utility is a KeyError (the PEP 0005 part outside)
@@ -196,6 +234,9 @@ class RobotComponent(Component):
     def _config_after(self, set_config: Any, *, due: bool) -> Any:
         """Apply a set_config; return the settings to publish (they may have changed), else None."""
         due = due or self.state.current_config is None
+        if set_config is not None and not self.state.control_enabled:
+            self._refuse("set_config")
+            set_config, due = None, True  # publish what reads back now, as for any refused set_config
         if set_config is not None:
             back, error = self._call("set_config", self.apply_config, set_config)
             if error is None and back is not None:
@@ -209,10 +250,23 @@ class RobotComponent(Component):
             self.state.current_config = settings
         return settings
 
-    def _status(self, publish: set[str]) -> str | None:
-        """The status; published when it changed or was asked for. A status that raises is offline."""
-        status, error = self._call("status", self.read_status, refusal=False)
-        status = "offline" if error is not None else status
+    def _refuse(self, what: str) -> None:
+        """A command that arrived while control is disabled: held in `state.refusal`, logged once, not applied."""
+        said = f"{what} refused: control is disabled"
+        self.state.refusal = said
+        if said != self.__dict__.get("_lk_said"):
+            self.__dict__["_lk_said"] = said
+            self.log.warning(said)
+
+    def _held_level(self) -> str:
+        return self.state.diagnostics.level if self.state.diagnostics is not None else "unknown"
+
+    def _status(self, publish: set[str], *, error: BaseException | None, level: str) -> str | None:
+        """The State Machine box's shell: feed `transition` and publish its status when it changed or was asked for."""
+        driver_status, raised = self._call("status", self.read_status, refusal=False)
+        status = transition(self.state.status, error=error is not None, diagnostics_level=level,
+                            control_enabled=self.state.control_enabled,
+                            driver_status=None if raised is not None else driver_status)
         changed = status != self.state.status
         self.state.status = status
         return status if changed or "status" in publish else None
@@ -226,13 +280,18 @@ class RobotComponent(Component):
         self.state.last_stamp = stamp
         return self.state.unchanged_steps
 
-    def _diagnose(self, finding: Finding | None, error: BaseException | None) -> DiagnosticRecord:
+    def _finding(self, error: BaseException | None) -> Finding:
+        """This evaluation's finding: the core's error if it raised, else `diagnose_now`; ("ok", "", "") when healthy."""
+        if error is not None:
+            return "error", "ReadFailed", f"read() raised {type(error).__name__}: {error}"
+        return self.diagnose_now() or ("ok", "", "")
+
+    def _diagnose(self, finding: Finding) -> DiagnosticRecord:
         """The diagnostics record, and lk's `health` set from it: the one place both are decided."""
         from robot_msgs.std import DiagnosticRecord, Header
 
-        if error is not None:
-            finding = "error", "ReadFailed", f"read() raised {type(error).__name__}: {error}"
-        level, code, message = finding or ("ok", "", "")
+        level, code, message = finding
+        self.state.diagnosed_at = self.now()
         record = DiagnosticRecord(header=Header(stamp=self.now()), path=self.diagnostic_path(), level=level, code=code,
                                   message=message, mode=self.state.status or "offline",
                                   expected_period_s=float(self.period() or 1.0),

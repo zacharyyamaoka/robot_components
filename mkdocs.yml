@@ -23,6 +23,7 @@ nav:
   - Explanation:
       - explanation/index.md
       - System: explanation/system.md
+      - The cell: explanation/cell.md
       - Domain model: explanation/domain-model.md
       - Contract: explanation/contract.md
       - Decisions: peps/index.md

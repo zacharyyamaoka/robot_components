@@ -47,11 +47,13 @@ print(out.current_state.position, out.status, out.diagnostics.level)
 **In scope:**
 
 - `RobotComponent(lk.Component)`: the base of every component of the robotic system, hardware or software, with one
-  set of standard ports (in: `set_config`, `request`; out: `current_state`, `current_config`, `diagnostics`,
-  `status`, `response`; `health` follows `diagnostics`).
+  set of standard ports (in: `set_config`, `request`, `control`; out: `current_state`, `current_config`,
+  `diagnostics`, `status`, `response`; `health` follows `diagnostics`). Inside it, "the cell": a pure status state
+  machine (`transition`, robot_msgs std.MODES) and diagnostics evaluated about once a second.
 - `PartComponent`: a driver inside, reached only through its `typing.Protocol` (`robot_components.driver_protocols`,
   stdlib + robot_msgs only, so drivers never import like_keras). `ServoComponent`, `CameraComponent`,
-  `RgbdCameraComponent` on it, with their diagnostic rules (`servo_finding`, `camera_finding`) as pure functions.
+  `RgbdCameraComponent` on it. Each type's diagnostics are a spec of plain frozen data (`ServoDiagnostics`,
+  `CameraDiagnostics`, `RgbdCameraDiagnostics`: variables and thresholds), evaluated by one pure `evaluate`.
 
 **Out of scope, and where to look instead:**
 

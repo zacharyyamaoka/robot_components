@@ -305,8 +305,8 @@ def run_servo(hz: float, seconds: float, **params) -> tuple[int, int]:
     """Runs a servo in a deployment; returns (states seen, diagnostics records seen)."""
 
     class Watch(lk.Component):
-        servo_state = lk.In(ServoState, optional=True)
-        servo_dx = lk.In(DiagnosticRecord, optional=True)
+        servo_state = lk.In(ServoState, optional=True, fresh=True)  # fresh: counted the step it arrives, once
+        servo_dx = lk.In(DiagnosticRecord, optional=True, fresh=True)
 
         def activate(self):
             self.states, self.records = 0, 0

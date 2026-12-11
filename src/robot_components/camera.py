@@ -19,35 +19,13 @@ one when it is needed (the OBSBOT's twin drives them through JOINT_MODEL).
 from __future__ import annotations
 
 import dataclasses
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from like_keras.component import In, Out
 
-from robot_components.part import PartComponent
-from robot_components.robot import Finding
+from robot_components.diagnostics import CameraDiagnostics, RgbdCameraDiagnostics
 from robot_components.driver_protocols import CameraDriver
-
-if TYPE_CHECKING:
-    from robot_msgs.sensor import Image
-
-
-def camera_finding(image: Image | None, depth: Image | None, config: Any, *, unchanged_steps: int,
-                   needs_depth: bool = False) -> Finding | None:
-    """The camera's health from its frame alone: None when healthy, else the first rule that fires, worst first."""
-    if image is None:
-        return "error", "NoFrame", "the driver returned no frame"
-    if needs_depth and depth is None:
-        return "error", "NoDepth", "an RGBD camera's driver returned a frame without depth"
-    if unchanged_steps >= config.stale_steps:
-        return "warn", "FrameStale", f"the frame's stamp has not moved for {unchanged_steps} steps"
-    data = image.data
-    if data.size and data.min() == data.max():
-        return "warn", "BlankImage", f"every pixel is {data.min()}: covered lens, dark scene or a dead stream"
-    if depth is not None and depth.data.size:
-        valid = float((depth.data > 0).mean())
-        if valid < config.min_valid_depth_fraction:
-            return "warn", "DepthMostlyInvalid", f"only {valid:.0%} of depth pixels are valid"
-    return None
+from robot_components.part import PartComponent
 
 
 class CameraComponent(PartComponent):
@@ -58,7 +36,7 @@ class CameraComponent(PartComponent):
 
     @dataclasses.dataclass(frozen=True)
     class Config(PartComponent.Config):
-        min_valid_depth_fraction: float = 0.5  # fewer valid (> 0 m) depth pixels than this: mostly invalid
+        dx: CameraDiagnostics = CameraDiagnostics()
 
     @dataclasses.dataclass
     class State(PartComponent.State):
@@ -76,8 +54,7 @@ class CameraComponent(PartComponent):
             raise TypeError(f"{type(self).__name__}(driver={type(self.driver).__name__}): the driver's kind is "
                             f"{self.driver.kind!r}, not 'rgbd'. Fix: CameraComponent(driver=...) for a colour camera")
 
-    def observe(self, reading: Any, inputs: dict[str, Any], publish: set[str], *,
-                changed: bool) -> tuple[dict[str, Any], Finding | None]:
+    def observe(self, reading: Any, inputs: dict[str, Any], publish: set[str], *, changed: bool) -> dict[str, Any]:
         info = None
         if changed or "current_config" in publish or self.state.camera_info is None:
             info, _ = self._call("camera_info", self.driver.camera_info, refusal=False)
@@ -86,11 +63,19 @@ class CameraComponent(PartComponent):
         from robot_msgs.sensor import RgbdFrame
 
         image, depth = (reading.color, reading.depth) if isinstance(reading, RgbdFrame) else (reading, None)
+        self.state.reading = reading
         if image is not None:
             self.state.current_state, self.state.depth = image, depth
-        unchanged = self._unchanged(float(image.header.stamp) if image is not None else None)
-        finding = camera_finding(image, depth, self.config, unchanged_steps=unchanged, needs_depth=self.needs_depth)
-        return {"current_state": image, "depth": depth, "camera_info": info}, finding
+        self._unchanged(float(image.header.stamp) if image is not None else None)
+        return {"current_state": image, "depth": depth, "camera_info": info}
+
+    def dx_sources(self) -> dict[str, Any]:
+        """A camera's spec reads this step's colour `image` and `depth` (an RGBD frame split), and `unchanged_steps`."""
+        reading = self.state.reading
+        from robot_msgs.sensor import RgbdFrame
+
+        image, depth = (reading.color, reading.depth) if isinstance(reading, RgbdFrame) else (reading, None)
+        return {"image": image, "depth": depth, "unchanged_steps": self.state.unchanged_steps}
 
 
 class RgbdCameraComponent(CameraComponent):
@@ -99,7 +84,11 @@ class RgbdCameraComponent(CameraComponent):
 
     needs_depth = True
 
+    @dataclasses.dataclass(frozen=True)
+    class Config(CameraComponent.Config):
+        dx: RgbdCameraDiagnostics = RgbdCameraDiagnostics()
+
     depth = Out("sensor/Image")
 
 
-__all__ = ["CameraComponent", "RgbdCameraComponent", "camera_finding"]
+__all__ = ["CameraComponent", "RgbdCameraComponent"]
