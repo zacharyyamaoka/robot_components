@@ -112,6 +112,11 @@ class RobotComponent(Component):
         # like compute"; "you only need to compute when you are gonna publish"): every step saves the reading, cheap;
         # the diagnostics evaluate and publish this often. 0: every step.
         dx_period_s: float = 1.0
+        # WHY declared here, in DESCRIBE's shape (RobotDx device-pages contract v1, lane C, 2026-12-11): every robot
+        # component's sheet carries `params.utilities` = [[name, title, summary, side_effect], ...], the key and shape
+        # robot_components.hardware's generated wrapper publishes (PartParams.utilities), so RobotDx reads one list for
+        # every part type. A software component declares its own here; a part publishes its driver's live list.
+        utilities: tuple[tuple[str, str, str, str], ...] = ()
 
     @dataclasses.dataclass
     class State:
@@ -169,6 +174,10 @@ class RobotComponent(Component):
         """Run a named utility (an object with name, ok, message, dry_run, values); KeyError when there is none."""
         raise KeyError(f"{type(self).__name__} has no utility {name!r}")
 
+    def utility_rows(self) -> tuple[tuple[str, str, str, str], ...]:
+        """The utilities it offers as (name, title, summary, side_effect) rows. A software component's are its Config's."""
+        return tuple(tuple(row) for row in self.config.utilities)
+
     def diagnostic_path(self) -> str:
         """`DiagnosticRecord.path`: this component's path (a part: its driver's name)."""
         return path(self)
@@ -200,6 +209,13 @@ class RobotComponent(Component):
         self.__dict__["_rc_steps"] = -1.0  # the step count at the last report: a component that stopped stepping
 
     # ------------------------------------------------------------------------------------------ like_keras's hooks
+
+    def _lk_params(self) -> dict[str, Any]:
+        """Its params as DESCRIBE shows them, `utilities` as the live rows (`utility_rows`). WHY lists, not tuples: the
+        sheet is JSON, and like_keras' rebuild check compares a params dict with its JSON round trip."""
+        params = super()._lk_params()
+        params["utilities"] = [list(row) for row in self.utility_rows()]
+        return params
 
     def log_record(self, record: logging.LogRecord) -> None:
         """Each line on `log`. An error counts in the diagnostics at once (A22: log.error sets error / ErrorLogged),

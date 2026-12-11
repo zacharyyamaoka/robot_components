@@ -75,6 +75,18 @@ class PartComponent(RobotComponent):
     def run_utility(self, name: str, *, dry_run: bool) -> Any:
         return self.driver.run(name, dry_run=dry_run)
 
+    def utility_rows(self) -> tuple[tuple[str, str, str, str], ...]:
+        """The driver's live `utilities()` (its Protocol's call, no back door), read when asked (a DESCRIBE), so an
+        owner's sheet says what this driver offers now (moteus real drops `identify`). WHY a fallback, not a raise: a
+        driver that cannot answer must not break the sheet; it then shows what its Config declares."""
+        driver = self.__dict__.get("driver")
+        if driver is not None:
+            try:
+                return tuple((u.name, u.title, u.summary, u.side_effect) for u in driver.utilities())
+            except Exception:  # noqa: BLE001
+                pass
+        return super().utility_rows()
+
     def diagnostic_path(self) -> str:
         return self.driver.name
 
