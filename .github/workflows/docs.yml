@@ -1,6 +1,6 @@
 # Tests, the package-graph check, then the docs site to https://robot-components.zacharyyamaoka.com/ (Cloudflare, behind
-# Access). A red test still deploys (the site shows the code as it is); a broken docs build (--strict: dead links,
-# missing snippets) does not.
+# Access). A red test stops the run, and so does a broken docs build (--strict: dead links, missing snippets): nothing red
+# deploys. WHY no `|| echo` on pytest (2026-12-10): it let 8 red tests through as a green run.
 # WHY Cloudflare, not GitHub Pages (Zach, 2026-11-25): the repo is private, and GitHub Free cannot publish Pages from a
 # private repo; a public page could leak commit messages. tools/deploy-site refuses a host no Access app covers and takes
 # the Worker down if the page answers without a sign-in. Needs repo secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
@@ -24,6 +24,7 @@ env:
     like-keras@git+https://github.com/zacharyyamaoka/like_keras@main
     robot-models-lib@git+https://github.com/zacharyyamaoka/robot_models@main
     robot-diagnostics@git+https://github.com/zacharyyamaoka/robot_diagnostics@main
+    robot-state-machine@git+https://github.com/zacharyyamaoka/robot_state_machine@main
 jobs:
   docs:
     runs-on: ubuntu-24.04
@@ -40,7 +41,7 @@ jobs:
           uv venv --python 3.13 .ci-venv
           uv pip install --python .ci-venv --no-sources --group dev --group docs $GIT_DEPS .
       - name: Tests
-        run: .ci-venv/bin/python -m pytest -q tests || echo "pytest exited $?"
+        run: .ci-venv/bin/python -m pytest -q tests
       - name: Docs
         run: .ci-venv/bin/mkdocs build --strict
       - name: Deploy (Cloudflare, behind Access)

@@ -429,12 +429,8 @@ def test_the_same_camera_component_runs_every_camera_driver(make):
     out = camera.update()
     assert isinstance(out.current_state, Image) and out.current_state.data.ndim == 3 and out.current_state.data.shape[2] == 3
     assert isinstance(out.camera_info, CameraInfo) and isinstance(out.current_config, CameraSettings)
-    # WHY warn on the first read (robot_diagnostics 0.2.0): one stamp is no frame rate yet, and a check that cannot judge
-    # is never ok; the second read judges it
-    assert isinstance(out.diagnostics, DiagnosticRecord), out.diagnostics
-    assert (out.diagnostics.level, out.diagnostics.code) == ("warn", "FrameRate.NoIntervals"), out.diagnostics
+    assert isinstance(out.diagnostics, DiagnosticRecord) and out.diagnostics.level == "ok", out.diagnostics
     out = camera.update()
-    assert out.diagnostics.level == "ok", out.diagnostics
     assert out.camera_info is None and out.current_config is None, "optics and settings publish when they may have changed"
     assert camera.state.current_state is out.current_state
 
@@ -537,24 +533,19 @@ class ClockedServo(pt.ServoComponent):
         return self.__dict__["clock"]
 
 
-def diagnosed_after(values: dict, reads: int = 2):
-    """A fresh component whose driver reads `values` `reads` times: its last diagnostics record. WHY fresh per row
+def diagnosed_after(values: dict):
+    """A fresh component whose driver reads `values` once: its diagnostics record. WHY fresh per row
     (robot_diagnostics 0.2.0): a condition stays in the 10 s window, so one component walked through every condition
     would report the first one all along."""
     driver = StateOnlyServo()
     driver.next.update(values)
-    servo = pt.ServoComponent(driver=driver)
-    for _ in range(reads):
-        out = servo.update()
-    return out.diagnostics
+    return pt.ServoComponent(driver=driver).update().diagnostics
 
 
 def test_diagnostics_are_computed_in_the_component_from_the_drivers_state():
     driver = StateOnlyServo()
     assert not hasattr(driver, "diagnostics")
     servo = pt.ServoComponent(driver=driver)
-    out = servo.update()
-    assert (out.diagnostics.level, out.diagnostics.code) == ("warn", "Rate.NoIntervals"), "one stamp is no rate yet"
     out = servo.update()
     assert out.diagnostics.level == "ok" and out.diagnostics.path == driver.name
     assert (diagnosed_after({"fault": 33}).level, diagnosed_after({"fault": 33}).code) == ("error", "ServoFault.33")
@@ -650,17 +641,14 @@ def test_the_diagnostic_rules_are_pure_functions():
                           effort=np.array([values.get("effort", 0.0)]), temperature=np.array([30.0]),
                           fault=np.array([0]), header=Header(stamp=stamp))
 
-    assert rollup(state(1.0), state(1.02)).level == "ok"
-    assert rollup(state(1.0, effort=-1.99), state(1.02, effort=-1.99)).code == "Saturation.AboveWarnLimit"
+    assert rollup(state()).level == "ok"
+    assert rollup(state(effort=-1.99)).code == "Saturation.AboveWarnLimit"
     assert rollup(*[state(1.0)] * 5).code == "Stamp.AboveWarnLimit"
     assert rollup(None).code == "Heartbeat.NoReading"
     camera = pt.CameraComponent.Config().dx
-    blank = [Image(data=np.zeros((4, 4, 3), dtype=np.uint8), encoding="rgb8", header=Header(stamp=1.0 + i / 30))
-             for i in range(2)]
-    dx_state = pt.initial_state(camera)
-    for i, frame in enumerate(blank):
-        dx_state = pt.observe(camera, dx_state, frame, 100.0 + i / 30)
-    assert pt.diagnose(camera, dx_state, 100.0 + 1 / 30)[0].code == "Blank.AboveWarnLimit"
+    blank = Image(data=np.zeros((4, 4, 3), dtype=np.uint8), encoding="rgb8", header=Header(stamp=1.0))
+    dx_state = pt.observe(camera, pt.initial_state(camera), blank, 100.0)
+    assert pt.diagnose(camera, dx_state, 100.0)[0].code == "Blank.AboveWarnLimit"
 
 
 def test_a_driver_that_raises_on_read_is_an_error_diagnostic_not_a_crash():

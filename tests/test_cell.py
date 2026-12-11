@@ -172,12 +172,8 @@ def test_disabled_the_component_never_commands_its_driver_but_still_reads_and_di
     assert driver.commands == [] and driver.configured == []
     assert "control is disabled" in servo.state.refusal
     assert isinstance(out.current_state, ServoState), "reads still run"
-    # WHY warn on the first read (robot_diagnostics 0.2.0): one stamp is no read rate yet, and a check that cannot judge
-    # is never ok; the next read judges it
-    assert isinstance(out.diagnostics, DiagnosticRecord), "diagnostics still run"
-    assert (out.diagnostics.level, out.diagnostics.code) == ("warn", "Rate.NoIntervals"), out.diagnostics
+    assert isinstance(out.diagnostics, DiagnosticRecord) and out.diagnostics.level == "ok", "diagnostics still run"
     assert out.status == "maintenance" and out.diagnostics.mode == "maintenance"
-    assert servo.update().diagnostics.level == "ok", "diagnostics still run, and judge, while disabled"
     assert out.current_config.max_effort == 2.0, "a refused set_config publishes what reads back"
     refused = servo.update(request=request("identify"))
     assert refused.response.status == "refused" and "control is disabled" in refused.response.text
@@ -201,8 +197,7 @@ def test_control_holds_until_it_changes():
 # WHY these rows changed (2026-12-10, the swap onto robot_diagnostics 0.2.0): the specs are robot_diagnostics' own
 # (robot_components.diagnostics re-exports them). Its thresholds and codes replace the placeholder's: board temperature
 # warns over 60 Cel and errors over 70 Cel (was a warn over 80 Cel), every condition is judged over a 10 s window of the
-# caller's clock, codes are `<Task>.<Finding>` (Temperature.MaxAboveErrorLimit, was OverTemperature), and a check that
-# cannot judge yet (fewer than two stamps for the read rate) warns rather than reads ok.
+# caller's clock, and codes are `<Task>.<Finding>` (Temperature.MaxAboveErrorLimit, was OverTemperature).
 
 
 @pytest.mark.parametrize("spec_type", [pt.ServoDiagnostics, pt.CameraDiagnostics, pt.RgbdCameraDiagnostics])
@@ -242,7 +237,7 @@ def servo_readings(values: dict) -> list:
         return [None]
     if values.get("frozen"):  # the driver hands back the same sample: its stamp stops moving
         return [servo_reading(1.0, **values) for _ in range(5)]
-    return [servo_reading(1.0 + 0.02 * i, **values) for i in range(2)]
+    return [servo_reading(1.0, **values)]
 
 
 @pytest.mark.parametrize("values, level, code", [
@@ -273,9 +268,8 @@ def test_observe_never_changes_the_dx_state_it_is_given_and_the_state_is_plain_j
 def test_angular_values_are_shown_in_degrees():
     spec = pt.ServoDiagnostics().with_settings(SETTINGS)
     dx_state = initial_state(spec)
-    for i in range(2):
-        dx_state = observe(spec, dx_state, servo_reading(1.0 + 0.02 * i, velocity=4.0), 100.0 + 0.02 * i)
-    records = {record.path: record for record in diagnose(spec, dx_state, 100.02, path="j1")}
+    dx_state = observe(spec, dx_state, servo_reading(1.0, velocity=4.0), 100.0)
+    records = {record.path: record for record in diagnose(spec, dx_state, 100.0, path="j1")}
     message = records["j1.overspeed"].message
     assert not re.search(r"\brad", message) and "deg/s" in message, message
     assert "189" in message, message  # the cap: 1.1 x 3 rad/s = 3.3 rad/s = 189.1 deg/s
@@ -285,7 +279,7 @@ def test_camera_specs():
     def image(data, stamp):
         return Image(data=data, encoding="rgb8", header=Header(stamp=stamp))
 
-    def frames(make, n=2):
+    def frames(make, n=1):
         return [make(1.0 + i / 30.0) for i in range(n)]
 
     card = np.arange(48, dtype=np.uint8).reshape(4, 4, 3)
@@ -322,7 +316,6 @@ def test_a_part_extends_its_types_spec():
     driver = RecordingServo()
     driver.next["temperature"] = 2.0
     servo = pt.ServoComponent(driver=driver, dx=ColdRoomServoDiagnostics())
-    servo.update()
     assert servo.update().diagnostics.code == "Cold.MinBelowWarnLimit"
     spec = pt.ServoDiagnostics()
     replaced = dataclasses.replace(spec, temperature=dataclasses.replace(spec.temperature, max=Limits.at_most(25.0)))
