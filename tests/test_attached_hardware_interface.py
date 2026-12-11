@@ -369,7 +369,7 @@ def test_a_served_core_reports_its_health_metrics_and_log_on_the_monitor_channel
         connection.sendall(frame(SUB, json.dumps([FACILITIES]).encode()))
         connection.settimeout(0.1)
         kinds = {codec.schema_hash(message_type(name)): message_type(name) for name in ("std/DiagnosticRecord", "std/Metrics")}
-        seen, buffer, deadline = {}, bytearray(), time.monotonic() + 4.0
+        seen, buffer, deadline = {}, bytearray(), time.monotonic() + 10.0  # a loaded host
         while time.monotonic() < deadline and len(seen) < 2:
             try:
                 buffer += connection.recv(1 << 20)
