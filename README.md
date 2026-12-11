@@ -10,7 +10,7 @@ below verbatim (pymdownx.snippets), so they are written once. Headings are the p
 
 The robotic system's like_keras components: RobotComponent, the base of every robot component (hardware or software) with one set of standard ports, PartComponent (a driver inside, reached only through its Protocol), and the Servo, Camera and RGBD camera components. Driver protocols are plain Python (stdlib + robot_msgs), so a driver never imports like_keras.
 
-📖 **[Docs](https://robot-components.zacharyyamaoka.com/)** · [Gallery](https://robot-components.zacharyyamaoka.com/gallery/) · [Contract](https://robot-components.zacharyyamaoka.com/explanation/contract/) · [Decisions](https://robot-components.zacharyyamaoka.com/peps/)
+📖 **[Docs](https://zacharyyamaoka.github.io/robot_components/)** · [Gallery](https://zacharyyamaoka.github.io/robot_components/gallery/) · [Contract](https://zacharyyamaoka.github.io/robot_components/explanation/contract/) · [Decisions](https://zacharyyamaoka.github.io/robot_components/peps/)
 <!-- --8<-- [end:overview] -->
 
 ## Install
@@ -76,16 +76,16 @@ print(out.current_state.position, out.status, out.diagnostics.level)
 <!-- --8<-- [start:docs-map] -->
 | | |
 |---|---|
-| [Tutorial](https://robot-components.zacharyyamaoka.com/tutorial/) | learn it by doing, simple → complex (the gallery, in order) |
-| [How-to](https://robot-components.zacharyyamaoka.com/how-to/) | recipes for one goal each |
-| [Reference](https://robot-components.zacharyyamaoka.com/reference/) | the API, generated from the code |
-| [Explanation](https://robot-components.zacharyyamaoka.com/explanation/) | why: the [contract](https://robot-components.zacharyyamaoka.com/explanation/contract/), the [decisions](https://robot-components.zacharyyamaoka.com/peps/) |
+| [Tutorial](https://zacharyyamaoka.github.io/robot_components/tutorial/) | learn it by doing, simple → complex (the gallery, in order) |
+| [How-to](https://zacharyyamaoka.github.io/robot_components/how-to/) | recipes for one goal each |
+| [Reference](https://zacharyyamaoka.github.io/robot_components/reference/) | the API, generated from the code |
+| [Explanation](https://zacharyyamaoka.github.io/robot_components/explanation/) | why: the [contract](https://zacharyyamaoka.github.io/robot_components/explanation/contract/), the [decisions](https://zacharyyamaoka.github.io/robot_components/peps/) |
 <!-- --8<-- [end:docs-map] -->
 
 ## Decisions
 
 One record per real decision, in [`docs/peps/`](docs/peps/) (newest first; all of them on the
-[docs site](https://robot-components.zacharyyamaoka.com/peps/)).
+[docs site](https://zacharyyamaoka.github.io/robot_components/peps/)).
 
 <!-- package-graph:decisions — generated from docs/peps frontmatter by tools/package_graph.py -->
 - [0005 · RobotComponent declares the robot domain's log, metrics and diagnostics ports itself, and the hardware tree moved here from like_keras (like_keras A75)](docs/peps/0005-robotcomponent-declares-the-robot-domain-s-log-metrics.md) — accepted, 2026-12-10

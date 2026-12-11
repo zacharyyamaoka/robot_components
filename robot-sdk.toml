@@ -13,7 +13,7 @@ use_when = "Putting a servo, conveyor, switch, CAN bus or camera driver (or a pl
 [links]
 github = "https://github.com/zacharyyamaoka/robot_components"
 pypi = "https://pypi.org/project/robot-components/"
-site = "https://robot-components.zacharyyamaoka.com/"
+site = "https://zacharyyamaoka.github.io/robot_components/"
 
 # WHY only the driver protocols and the diagnostic rules here: a component's port types are like_keras `In`/`Out`
 # declarations, not signatures, so the lint cannot see them; the public signatures that name robot_msgs types are the

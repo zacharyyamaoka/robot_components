@@ -1,7 +1,7 @@
 # WHY MkDocs Material (Zach, 2026-12-10): the generic look every package shares; move to Zensical (reads this file)
 # once it is out of beta and runs plugins (mkdocs-gallery). Tabs = the four kinds of docs (Diátaxis) + the gallery.
 site_name: robot-components
-site_url: https://robot-components.zacharyyamaoka.com/
+site_url: https://zacharyyamaoka.github.io/robot_components/
 repo_url: https://github.com/zacharyyamaoka/robot_components
 edit_uri: edit/main/docs/
 theme:
