@@ -4,9 +4,9 @@
 
     RobotComponent(lk.Component)        every component of the robotic system, hardware or software: standard ports
       PartComponent(RobotComponent)     + a driver inside, reached only through its Protocol
-        ServoComponent, ConveyorComponent, SwitchComponent, CameraComponent,
+        ServoComponent, ConveyorComponent, SwitchComponent, CanBusComponent, CameraComponent,
         RgbdCameraComponent(CameraComponent), HyperspectralCameraComponent(CameraComponent)
-    ServoDiagnostics, CameraDiagnostics, RgbdCameraDiagnostics   each type's diagnostics spec, pure data
+    ServoDiagnostics, CameraDiagnostics, RgbdCameraDiagnostics, CanBusDiagnostics   each type's diagnostics spec, pure data
                                         (robot_diagnostics, re-exported by diagnostics.py with observe / diagnose;
                                         ConveyorDiagnostics, HyperspectralCameraDiagnostics, SwitchDiagnostics are
                                         diagnostics.py's own)
@@ -21,9 +21,11 @@ import the standard library and robot_msgs only, so a driver names them without 
 """
 
 from robot_components.camera import CameraComponent, HyperspectralCameraComponent, RgbdCameraComponent
+from robot_components.can_bus import CanBusComponent
 from robot_components.conveyor import ConveyorComponent
 from robot_components.diagnostics import (
     CameraDiagnostics,
+    CanBusDiagnostics,
     ConveyorDiagnostics,
     Diagnostics,
     HyperspectralCameraDiagnostics,
@@ -36,6 +38,7 @@ from robot_components.diagnostics import (
 )
 from robot_components.driver_protocols import (
     CameraDriver,
+    CanBusDriver,
     ConveyorDriver,
     PartDriver,
     ServoDriver,
@@ -68,7 +71,7 @@ def __getattr__(name: str):
 
 
 __all__ = ["ACTUATOR_INPUTS", "GETS", "STANDARD_INPUTS", "STANDARD_OUTPUTS", "CameraComponent", "CameraDiagnostics",
-           "CameraDriver", "ConveyorComponent", "ConveyorDiagnostics", "ConveyorDriver", "Diagnostics", "Finding",
+           "CameraDriver", "CanBusComponent", "CanBusDiagnostics", "CanBusDriver", "ConveyorComponent", "ConveyorDiagnostics", "ConveyorDriver", "Diagnostics", "Finding",
            "HyperspectralCameraComponent", "HyperspectralCameraDiagnostics", "PartComponent", "PartDriver",
            "RgbdCameraComponent",
            "RgbdCameraDiagnostics", "RobotComponent", "ServoComponent", "ServoDiagnostics", "ServoDriver", "SwitchComponent", "SwitchDiagnostics", "SwitchDriver", "diagnose",

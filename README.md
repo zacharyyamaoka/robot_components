@@ -54,9 +54,10 @@ print(out.current_state.position, out.status, out.diagnostics.level)
 - `PartComponent`: a driver inside, reached only through its `typing.Protocol` (`robot_components.driver_protocols`,
   stdlib + robot_msgs only, so drivers never import like_keras). `ServoComponent`, `ConveyorComponent` (a belt:
   `set_state` speed in, JointState out), `SwitchComponent` (a relay-switched light: `set_state` on/off in, SwitchState
-  out, SwitchSettings' watchdog on `set_config`), `CameraComponent`, `RgbdCameraComponent` and `HyperspectralCameraComponent`
+  out, SwitchSettings' watchdog on `set_config`), `CanBusComponent` (a CAN adapter's bus, read-only: CanBusStatus out,
+  CanBusSettings on `set_config`), `CameraComponent`, `RgbdCameraComponent` and `HyperspectralCameraComponent`
   (a spectral cube on `current_state`) on it. Each type's diagnostics are a spec of plain frozen data
-  (robot_diagnostics' `ServoDiagnostics`, `CameraDiagnostics`, `RgbdCameraDiagnostics`; `ConveyorDiagnostics` and
+  (robot_diagnostics' `ServoDiagnostics`, `CameraDiagnostics`, `RgbdCameraDiagnostics`, `CanBusDiagnostics`; `ConveyorDiagnostics` and
   `HyperspectralCameraDiagnostics`, `SwitchDiagnostics` are this package's until robot_diagnostics has them): `observe` on every read into
   the component's `dx_state`, `diagnose` about once a second.
 - The hardware tree, moved from like_keras (A75): `robot_components.hardware` (`hardware`, `PartTree`,

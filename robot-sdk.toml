@@ -6,9 +6,9 @@ role = "library"
 # WHY comms, like like_keras: these are like_keras components; robot_components is where the robot domain meets the
 # domain-free component runtime (Zach, 2026-12-10: "like keras should not depend on robot_msgs").
 layer = "comms"
-one_line = "The robotics domain's like_keras components: RobotComponent with the standard robot ports, PartComponent, servo/conveyor/switch/camera components"
-summary = "`RobotComponent(lk.Component)` is the base of every component of the robotic system, hardware or software, with one set of standard ports (in: `set_config`, `request`; out: `current_state`, `current_config`, `diagnostics`, `status`, `response`, `log`, `metrics`; `diagnostics` is its health, since like_keras declares no port of its own, A75). `PartComponent` holds a driver reached only through its `typing.Protocol`; `ServoComponent`, `ConveyorComponent`, `SwitchComponent`, `CameraComponent`, `RgbdCameraComponent` and `HyperspectralCameraComponent` are the part types. The driver protocols import only the standard library and robot_msgs, so a driver never imports like_keras."
-use_when = "Putting a servo, conveyor, switch or camera driver (or a planner, controller or skill) on like_keras ports with the standard robot ports and diagnostics."
+one_line = "The robotics domain's like_keras components: RobotComponent with the standard robot ports, PartComponent, servo/conveyor/switch/CAN bus/camera components"
+summary = "`RobotComponent(lk.Component)` is the base of every component of the robotic system, hardware or software, with one set of standard ports (in: `set_config`, `request`; out: `current_state`, `current_config`, `diagnostics`, `status`, `response`, `log`, `metrics`; `diagnostics` is its health, since like_keras declares no port of its own, A75). `PartComponent` holds a driver reached only through its `typing.Protocol`; `ServoComponent`, `ConveyorComponent`, `SwitchComponent`, `CanBusComponent`, `CameraComponent`, `RgbdCameraComponent` and `HyperspectralCameraComponent` are the part types. The driver protocols import only the standard library and robot_msgs, so a driver never imports like_keras."
+use_when = "Putting a servo, conveyor, switch, CAN bus or camera driver (or a planner, controller or skill) on like_keras ports with the standard robot ports and diagnostics."
 
 [links]
 github = "https://github.com/zacharyyamaoka/robot_components"
@@ -65,6 +65,18 @@ symbols = ["robot_components.driver_protocols.SwitchDriver.command"]
 [[produces]]
 type = "robot_msgs.control.SwitchSettings"
 symbols = ["robot_components.driver_protocols.SwitchDriver.configure"]
+
+[[consumes]]
+type = "robot_msgs.control.CanBusStatus"
+symbols = ["robot_components.driver_protocols.CanBusDriver.read"]
+
+[[consumes]]
+type = "robot_msgs.control.CanBusSettings"
+symbols = ["robot_components.driver_protocols.CanBusDriver.configure"]
+
+[[produces]]
+type = "robot_msgs.control.CanBusSettings"
+symbols = ["robot_components.driver_protocols.CanBusDriver.configure"]
 
 [[produces]]
 type = "robot_msgs.control.ServoSettings"
@@ -148,4 +160,10 @@ kind = "component"
 place = "actuators"
 name = "Switch component (any SwitchDriver on the standard ports: on/off on set_state, the last command re-sent as keep-alive)"
 symbol = "robot_components.SwitchComponent"
+kind = "component"
+
+[[boxes]]
+place = "sensors"
+name = "CAN bus component (any CanBusDriver on the standard ports, read-only: the adapter's CanBusStatus on current_state)"
+symbol = "robot_components.CanBusComponent"
 kind = "component"

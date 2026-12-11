@@ -19,14 +19,14 @@ An actuator part (`ServoComponent`) adds `set_state` (`control/ServoCommand`, la
 
 | Port | Type | When |
 |---|---|---|
-| `current_state` | ServoState / JointState (a conveyor) / SwitchState (a switch) / Image / a spectral cube (hyperspectral) | every step |
+| `current_state` | ServoState / JointState (a conveyor) / SwitchState (a switch) / CanBusStatus (a CAN bus) / Image / a spectral cube (hyperspectral) | every step |
 | `current_config` | the settings as they read back | first step, after a set_config, a utility or a get_config |
 | `diagnostics` | `std/DiagnosticRecord` | every `dx_period_s` (1 s by default; every update when run eager), on `get_diagnostics`, and when the status changes; computed by the component from the state it saved |
 | `status` | `str`, robot_msgs `std.MODES`, from the state machine ([the cell](cell.md)) | when it changes, or on `get_status` |
 | `response` | `interaction/UserResponse` (`done` / `refused`) | the step a request arrives |
 
 Actuators (`ServoComponent`, `ConveyorComponent`, `SwitchComponent`) add `set_state`; a switch re-sends its last accepted
-command every step, also after its writer stops (the keep-alive a board watchdog needs, robot_drivers PEP 0003); `RgbdCameraComponent` adds `depth`; cameras add
+command every step, also after its writer stops (the keep-alive a board watchdog needs, robot_drivers PEP 0003); `CanBusComponent` is read-only (no `set_state`: the servos own the bus's frames); `RgbdCameraComponent` adds `depth`; cameras add
 `camera_info`. lk.Component's own `log`, `health`, `metrics` are there
 too, and `health` carries the diagnostics' level and code.
 

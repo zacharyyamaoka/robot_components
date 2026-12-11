@@ -18,11 +18,13 @@ flowchart LR
     Hsi[HyperspectralCameraComponent<br/>cube on current_state]
     Conveyor[ConveyorComponent<br/>+ set_state]
     Switch[SwitchComponent<br/>+ set_state]
-    Protocols[[driver_protocols<br/>ServoDriver, ConveyorDriver, SwitchDriver, CameraDriver<br/>stdlib + robot_msgs]]
+    CanBus[CanBusComponent<br/>read-only]
+    Protocols[[driver_protocols<br/>ServoDriver, ConveyorDriver, SwitchDriver, CanBusDriver, CameraDriver<br/>stdlib + robot_msgs]]
   end
   Component --> Robot --> Part --> Servo
   Part --> Conveyor
   Part --> Switch
+  Part --> CanBus
   Part --> Camera --> Rgbd
   Camera --> Hsi
   Robot --> Software[planner, controller, skill]
@@ -30,6 +32,7 @@ flowchart LR
   Camera -. calls only .-> Protocols
   Conveyor -. calls only .-> Protocols
   Switch -. calls only .-> Protocols
+  CanBus -. calls only .-> Protocols
   Drivers[(driver_moteus, driver_realsense, driver_obsbot,<br/>driver_hikrobot, driver_chnspec,<br/>driver_iot_relay, robot_drivers' Ideal drivers)] -. conform to .-> Protocols
   msgs[(robot_msgs: port types)] -.-> rc
 ```
@@ -44,6 +47,7 @@ flowchart LR
 | ServoComponent | a servo: `set_state` (ServoCommand) in, ServoState out, `ServoDiagnostics` | `src/robot_components/servo.py` |
 | ConveyorComponent | a conveyor belt: `set_state` (ServoCommand, velocity mode) in, JointState (m, m/s) out, `ConveyorDiagnostics` | `src/robot_components/conveyor.py` |
 | SwitchComponent | a relay-switched load (a light): `set_state` (SwitchCommand) in, SwitchState out, SwitchSettings (watchdog) on the config ports, the last command re-sent as keep-alive, `SwitchDiagnostics` | `src/robot_components/switch.py` |
+| CanBusComponent | a CAN / CAN-FD adapter's bus (an fdcanusb), read-only: CanBusStatus out, CanBusSettings on the config ports, robot_diagnostics' `CanBusDiagnostics` (bus state; TEC / REC as readings) | `src/robot_components/can_bus.py` |
 | CameraComponent, RgbdCameraComponent, HyperspectralCameraComponent | a camera: Image out (+ depth) or a spectral cube, CameraInfo, `CameraDiagnostics` / `RgbdCameraDiagnostics` / `HyperspectralCameraDiagnostics` | `src/robot_components/camera.py` |
 | Diagnostics specs | robot_diagnostics' per-type specs and `observe` / `diagnose`, re-exported; the ~1 Hz cadence (`dx_due`) | `src/robot_components/diagnostics.py` |
 | Status state machine | `transition`: error, diagnostics, control, driver status → std.MODES ([the cell](cell.md)) | `src/robot_components/status.py` |

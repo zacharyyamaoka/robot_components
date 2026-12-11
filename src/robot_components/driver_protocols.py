@@ -28,7 +28,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:  # annotations only: the protocols are checked by their call names
-    from robot_msgs.control import ServoCommand, ServoSettings, ServoState, SwitchCommand, SwitchSettings, SwitchState
+    from robot_msgs.control import (CanBusSettings, CanBusStatus, ServoCommand, ServoSettings, ServoState, SwitchCommand,
+                                    SwitchSettings, SwitchState)
     from robot_msgs.sensor import CameraInfo, CameraSettings, Image, JointState, RgbdFrame
 
 
@@ -118,6 +119,19 @@ class SwitchDriver(PartDriver, Protocol):
     def configure(self, changes: SwitchSettings) -> SwitchSettings: ...
 
 
+@runtime_checkable
+class CanBusDriver(PartDriver, Protocol):
+    """A CAN / CAN-FD adapter's driver (robot_drivers' can_bus outside, CAN_BUS; driver_moteus' FdcanusbPart):
+    `read()` -> CanBusStatus (bus state, frame / error counts, bitrates, the adapter's address), settings robot_msgs'
+    CanBusSettings (bitrates, FD, termination). Sensor-like: no `command()`; the frames are the servos' business."""
+
+    def read(self) -> CanBusStatus: ...
+
+    def settings(self) -> CanBusSettings: ...
+
+    def configure(self, changes: CanBusSettings) -> CanBusSettings: ...
+
+
 PART_DRIVER_CALLS = ("status", "settings", "configure", "utilities", "run")
 DRIVER_CALLS: dict[type, tuple[str, ...]] = {
     PartDriver: PART_DRIVER_CALLS,
@@ -125,13 +139,15 @@ DRIVER_CALLS: dict[type, tuple[str, ...]] = {
     CameraDriver: ("read", "camera_info", *PART_DRIVER_CALLS),
     ConveyorDriver: ("read", "command", *PART_DRIVER_CALLS),
     SwitchDriver: ("read", "command", *PART_DRIVER_CALLS),
+    CanBusDriver: ("read", *PART_DRIVER_CALLS),
 }
 """Each protocol's calls, in the order a refusal names them."""
 
 DRIVER_ATTRIBUTES: dict[type, dict[str, type]] = {PartDriver: {"name": str}, ServoDriver: {"name": str},
                                                   CameraDriver: {"name": str, "kind": str},
                                                   ConveyorDriver: {"name": str},
-                                                  SwitchDriver: {"name": str, "kind": str}}
+                                                  SwitchDriver: {"name": str, "kind": str},
+                                                  CanBusDriver: {"name": str}}
 """Each protocol's data attributes and their types."""
 
 
@@ -146,5 +162,5 @@ def missing_calls(driver: Any, protocol: type) -> tuple[str, ...]:
     return tuple(missing)
 
 
-__all__ = ["DRIVER_ATTRIBUTES", "DRIVER_CALLS", "CameraDriver", "ConveyorDriver", "PartDriver", "ServoDriver", "SwitchDriver",
+__all__ = ["DRIVER_ATTRIBUTES", "DRIVER_CALLS", "CameraDriver", "CanBusDriver", "ConveyorDriver", "PartDriver", "ServoDriver", "SwitchDriver",
            "missing_calls"]
