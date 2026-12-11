@@ -149,6 +149,7 @@ def test_each_part_type_is_a_part_component_with_typed_robot_msgs_ports():
         "set_state": (False, "control/ServoCommand"),
         "set_config": (False, "control/ServoSettings"),
         "request": (False, "interaction/CommandRequest"),
+        "control": (False, "python:builtins.bool"),
         "current_state": (True, "control/ServoState"),
         "current_config": (True, "control/ServoSettings"),
         "diagnostics": (True, "std/DiagnosticRecord"),
@@ -158,6 +159,7 @@ def test_each_part_type_is_a_part_component_with_typed_robot_msgs_ports():
     camera = {
         "set_config": (False, "sensor/CameraSettings"),
         "request": (False, "interaction/CommandRequest"),
+        "control": (False, "python:builtins.bool"),
         "current_state": (True, "sensor/Image"),
         "current_config": (True, "sensor/CameraSettings"),
         "diagnostics": (True, "std/DiagnosticRecord"),
@@ -214,7 +216,7 @@ def test_a_software_component_answers_the_standard_ports_without_a_driver():
     out = planner.update(joint_state=seen, request=request("get_config"))
     assert float(out.current_state.position[0]) == 0.3 and out.diagnostics.level == "ok"
     assert out.current_config == Planner.Config() and out.response.status == "done"
-    out = planner.update(set_config=Planner.Config(stale_steps=9))
+    out = planner.update(set_config=Planner.Config(dx_period_s=9.0))
     assert "no live set_config" in planner.state.refusal, "refused, held, never raised"
     assert planner.update(request=request("identify")).response.status == "refused"
 
@@ -542,7 +544,7 @@ def test_diagnostics_are_computed_in_the_component_from_the_drivers_state():
 
 def test_a_stale_state_is_diagnosed_by_the_component():
     driver = StateOnlyServo()
-    servo = pt.ServoComponent(driver=driver, stale_steps=3)
+    servo = pt.ServoComponent(driver=driver, dx=pt.ServoDiagnostics(stale_steps=3))
     driver.read = lambda: ServoState(name=("j1",), position=np.zeros(1), header=Header(stamp=1.0))
     codes = [servo.update().diagnostics.code for _ in range(5)]
     assert codes[:3] == ["", "", ""] and codes[-1] == "StateStale", codes
@@ -601,19 +603,25 @@ def test_a_refused_configure_is_held_and_logged_never_raised():
 
 
 def test_the_diagnostic_rules_are_pure_functions():
-    config = pt.ServoComponent.Config()
+    """The rules are each type's spec (pure data) and one pure `evaluate` over the saved state (tests/test_cell.py has
+    the full table); was `servo_finding` / `camera_finding` until the cell's diagnostics box (2026-12-10)."""
+    spec = pt.ServoComponent.Config().dx
     settings = ServoSettings(max_effort=2.0, max_velocity=3.0)
+
+    def saved(reading, unchanged_steps=0):
+        return {"reading": reading, "settings": settings, "unchanged_steps": unchanged_steps}
 
     def state(**values):
         return ServoState(name=("j1",), position=np.zeros(1), velocity=np.array([values.get("velocity", 0.0)]),
                           effort=np.array([values.get("effort", 0.0)]), header=Header(stamp=values.get("stamp", 1.0)))
 
-    assert pt.servo_finding(state(), settings, config, unchanged_steps=0) is None
-    assert pt.servo_finding(state(effort=-1.99), settings, config, unchanged_steps=0)[1] == "EffortSaturated"
-    assert pt.servo_finding(state(), settings, config, unchanged_steps=config.stale_steps)[1] == "StateStale"
-    assert pt.servo_finding(None, settings, config, unchanged_steps=0)[1] == "NoState"
+    assert pt.evaluate(spec, saved(state())) is None
+    assert pt.evaluate(spec, saved(state(effort=-1.99)))[1] == "EffortSaturated"
+    assert pt.evaluate(spec, saved(state(), unchanged_steps=spec.stale_steps))[1] == "StateStale"
+    assert pt.evaluate(spec, saved(None))[1] == "NoState"
     blank = Image(data=np.zeros((4, 4, 3), dtype=np.uint8), encoding="rgb8", header=Header(stamp=1.0))
-    assert pt.camera_finding(blank, None, pt.CameraComponent.Config(), unchanged_steps=0)[1] == "BlankImage"
+    camera = {"image": blank, "depth": None, "unchanged_steps": 0}
+    assert pt.evaluate(pt.CameraComponent.Config().dx, camera)[1] == "BlankImage"
 
 
 def test_a_driver_that_raises_on_read_is_an_error_diagnostic_not_a_crash():
@@ -671,9 +679,9 @@ def test_a_get_request_publishes_its_port_this_step():
 
 
 def test_the_diagnostic_thresholds_are_config_not_constants():
-    servo = pt.ServoComponent(driver=StateOnlyServo(), max_temperature_c=50.0)
-    assert servo.config.max_temperature_c == 50.0
-    assert math.isfinite(pt.ServoComponent.Config().saturation_fraction)
+    servo = pt.ServoComponent(driver=StateOnlyServo(), dx=pt.ServoDiagnostics(max_temperature_c=50.0))
+    assert servo.config.dx.max_temperature_c == 50.0
+    assert math.isfinite(pt.ServoComponent.Config().dx.saturation_fraction)
 
 
 def test_a_component_that_drops_commands_fails_the_conformance_suite():

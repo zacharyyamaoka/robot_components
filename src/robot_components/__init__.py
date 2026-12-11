@@ -5,6 +5,8 @@
     RobotComponent(lk.Component)        every component of the robotic system, hardware or software: standard ports
       PartComponent(RobotComponent)     + a driver inside, reached only through its Protocol
         ServoComponent, CameraComponent, RgbdCameraComponent(CameraComponent)
+    ServoDiagnostics, CameraDiagnostics, RgbdCameraDiagnostics   each type's diagnostics spec, pure data (diagnostics.py)
+    transition                          the cell's status state machine, a pure function (status.py)
 
 Zach, 2026-12-10: "RobotComponent actually 100% needs to [live] in our domain because we get the robot_msgs and like
 keras should not depend on robot_msgs!!!"; "you can have like robot_components where we wrap the driver with like
@@ -14,7 +16,16 @@ Runtime dependencies: robot_msgs and like_keras, nothing else. The driver protoc
 import the standard library and robot_msgs only, so a driver names them without importing like_keras — docs/peps/0002.
 """
 
-from robot_components.camera import CameraComponent, RgbdCameraComponent, camera_finding
+from robot_components.camera import CameraComponent, RgbdCameraComponent
+from robot_components.diagnostics import (
+    CameraDiagnostics,
+    Limit,
+    PartDiagnostics,
+    RgbdCameraDiagnostics,
+    ServoDiagnostics,
+    Variable,
+    evaluate,
+)
 from robot_components.driver_protocols import CameraDriver, PartDriver, ServoDriver, missing_calls
 from robot_components.part import PartComponent
 from robot_components.robot import (
@@ -25,8 +36,10 @@ from robot_components.robot import (
     Finding,
     RobotComponent,
 )
-from robot_components.servo import ServoComponent, servo_finding
+from robot_components.servo import ServoComponent
+from robot_components.status import transition
 
-__all__ = ["ACTUATOR_INPUTS", "GETS", "STANDARD_INPUTS", "STANDARD_OUTPUTS", "CameraComponent", "CameraDriver",
-           "Finding", "PartComponent", "PartDriver", "RgbdCameraComponent", "RobotComponent", "ServoComponent",
-           "ServoDriver", "camera_finding", "missing_calls", "servo_finding"]
+__all__ = ["ACTUATOR_INPUTS", "GETS", "STANDARD_INPUTS", "STANDARD_OUTPUTS", "CameraComponent", "CameraDiagnostics",
+           "CameraDriver", "Finding", "Limit", "PartComponent", "PartDiagnostics", "PartDriver", "RgbdCameraComponent",
+           "RgbdCameraDiagnostics", "RobotComponent", "ServoComponent", "ServoDiagnostics", "ServoDriver", "Variable",
+           "evaluate", "missing_calls", "transition"]

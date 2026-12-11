@@ -33,6 +33,8 @@ flowchart LR
 |---|---|---|
 | RobotComponent | the standard robot ports; health follows diagnostics; gets and utilities over request/response | `src/robot_components/robot.py` |
 | PartComponent | a driver inside, checked against its Protocol at activate, reached only through it | `src/robot_components/part.py` |
-| ServoComponent | a servo: `set_state` (ServoCommand) in, ServoState out, `servo_finding` diagnostics | `src/robot_components/servo.py` |
-| CameraComponent, RgbdCameraComponent | a camera: Image out (+ depth), CameraInfo, `camera_finding` diagnostics | `src/robot_components/camera.py` |
+| ServoComponent | a servo: `set_state` (ServoCommand) in, ServoState out, `ServoDiagnostics` | `src/robot_components/servo.py` |
+| CameraComponent, RgbdCameraComponent | a camera: Image out (+ depth), CameraInfo, `CameraDiagnostics` / `RgbdCameraDiagnostics` | `src/robot_components/camera.py` |
+| Diagnostics specs | each part type's diagnostics as pure data, one pure `evaluate`, the ~1 Hz cadence (`dx_due`) | `src/robot_components/diagnostics.py` |
+| Status state machine | `transition`: error, diagnostics, control, driver status → std.MODES ([the cell](cell.md)) | `src/robot_components/status.py` |
 | Driver protocols | what a component needs from a driver; imports no like_keras | `src/robot_components/driver_protocols.py` |
