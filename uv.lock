@@ -1244,6 +1244,11 @@ dependencies = [
     { name = "robot-state-machine" },
 ]
 
+[package.optional-dependencies]
+hardware = [
+    { name = "robot-models-lib" },
+]
+
 [package.dev-dependencies]
 dev = [
     { name = "numpy" },
@@ -1267,9 +1272,11 @@ docs = [
 requires-dist = [
     { name = "like-keras", editable = "/home/bam/like_keras" },
     { name = "robot-diagnostics", editable = "/home/bam/robot_diagnostics" },
+    { name = "robot-models-lib", marker = "extra == 'hardware'", editable = "/home/bam/robot_models" },
     { name = "robot-msgs", editable = "/home/bam/robot_msgs" },
     { name = "robot-state-machine", editable = "/home/bam/robot_state_machine" },
 ]
+provides-extras = ["hardware"]
 
 [package.metadata.requires-dev]
 dev = [
