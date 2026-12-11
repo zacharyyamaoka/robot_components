@@ -72,7 +72,7 @@ from typing import TYPE_CHECKING, Any
 from like_keras.component import Component, In, Out, path
 
 from robot_components.diagnostics import dx_due
-from robot_components.logs import log_message
+from robot_components.reporting import SEVERITY, log_message, metrics_message, runtime_condition
 from robot_components.status import transition
 
 if TYPE_CHECKING:
@@ -95,25 +95,6 @@ STANDARD_INPUTS = ("set_config", "request", "control")
 ACTUATOR_INPUTS = ("set_state",)
 STANDARD_OUTPUTS = ("current_state", "current_config", "diagnostics", "status", "response", "log", "metrics")
 """The ports every robot component has; an actuator part adds `set_state`. A type may add its own after these."""
-
-SEVERITY = {"ok": 0, "unknown": 1, "warn": 2, "error": 3}  # what "the worse" of two levels means (like_keras A22)
-
-
-def runtime_condition(report: RuntimeReport) -> tuple[str, str, str] | None:
-    """What the runtime saw this period, as (level, code, message), or None: like_keras's health facility's rule until
-    A75, now the robot domain's (an exception, then a logged error, a stale input, skipped ticks, a warning)."""
-    if report.error:
-        return "error", "Exception", report.error
-    if report.logged_error:
-        return "error", "ErrorLogged", report.logged_error
-    if report.stale_inputs:
-        return "warn", "InputStale", f"stale: {', '.join(report.stale_inputs)}"
-    if report.overruns:
-        return "warn", "Overrun", f"{report.overruns} ticks skipped"
-    if report.warning:
-        return "warn", "WarningLogged", report.warning
-    return None
-
 
 class RobotComponent(Component):
     """The base of every component of the robotic system. A subclass types its ports and writes `step`; it may
@@ -233,11 +214,8 @@ class RobotComponent(Component):
     def runtime_report(self, report: RuntimeReport) -> None:
         """About once a second: hold what the runtime saw for the next diagnostics; publish the metrics; and when the
         component no longer steps (its group stopped, or nothing reaches it), publish the diagnostics here."""
-        from robot_msgs.std import Header, Metrics
-
         self.__dict__["_rc_condition"] = runtime_condition(report)
-        self.send("metrics", Metrics(header=Header(stamp=report.now), path=report.path, names=tuple(report.numbers),
-                                     values=[float(value) for value in report.numbers.values()]))
+        self.send("metrics", metrics_message(report))
         steps = report.numbers.get("steps", 0.0)
         idle = steps == self.__dict__.get("_rc_steps")
         self.__dict__["_rc_steps"] = steps

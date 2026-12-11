@@ -73,6 +73,8 @@ from robot_msgs.control import HardwareInterface, JointTable, Servo, ServoComman
 from robot_msgs.sensor import JointState
 from robot_msgs.std import Header
 
+from robot_components.reporting import Reports
+
 STEPPED_HZ = 1000.0  # how often a stepped core looks for the next command: at most 1 ms added per step
 
 
@@ -94,7 +96,7 @@ def description_fingerprint(robot: str, joints: Sequence[str], description: str 
 # ---------------------------------------------------------------- the core's side
 
 
-class ServedHardwareInterface(Component):
+class ServedHardwareInterface(Reports, Component):
     """A robot_msgs `HardwareInterface` as a component: a joint-named `command` (and `defines`) in, its `state` out.
 
     WHY the interface is handed over by `serve_hardware_interface`, not a param: params are data in the datasheet;
@@ -104,6 +106,11 @@ class ServedHardwareInterface(Component):
     command = In(ServoCommand)  # latest: a new object is a new command; None once its writer's lease lapsed
     defines = In(JointState)  # joint -> position declared with the next new command (homing's define)
     state = Out(ServoState)
+    # WHY its own reporting ports (like_keras A75: a component has none of like_keras's): a client of an always-on core
+    # reads the core's health, metrics and log lines on the attach socket's monitor channel (lk top, the probes)
+    diagnostics = Out("std/DiagnosticRecord", monitor=True)
+    log = Out("std/LogRecord", monitor=True)
+    metrics = Out("std/Metrics", monitor=True)
 
     @dataclasses.dataclass(frozen=True)
     class Params:
