@@ -4,11 +4,12 @@
 
     RobotComponent(lk.Component)        every component of the robotic system, hardware or software: standard ports
       PartComponent(RobotComponent)     + a driver inside, reached only through its Protocol
-        ServoComponent, ConveyorComponent, CameraComponent,
+        ServoComponent, ConveyorComponent, SwitchComponent, CameraComponent,
         RgbdCameraComponent(CameraComponent), HyperspectralCameraComponent(CameraComponent)
     ServoDiagnostics, CameraDiagnostics, RgbdCameraDiagnostics   each type's diagnostics spec, pure data
                                         (robot_diagnostics, re-exported by diagnostics.py with observe / diagnose;
-                                        ConveyorDiagnostics, HyperspectralCameraDiagnostics are diagnostics.py's own)
+                                        ConveyorDiagnostics, HyperspectralCameraDiagnostics, SwitchDiagnostics are
+                                        diagnostics.py's own)
     transition                          the cell's status state machine, a pure function (status.py)
 
 Zach, 2026-12-10: "RobotComponent actually 100% needs to [live] in our domain because we get the robot_msgs and like
@@ -28,11 +29,19 @@ from robot_components.diagnostics import (
     HyperspectralCameraDiagnostics,
     RgbdCameraDiagnostics,
     ServoDiagnostics,
+    SwitchDiagnostics,
     diagnose,
     initial_state,
     observe,
 )
-from robot_components.driver_protocols import CameraDriver, ConveyorDriver, PartDriver, ServoDriver, missing_calls
+from robot_components.driver_protocols import (
+    CameraDriver,
+    ConveyorDriver,
+    PartDriver,
+    ServoDriver,
+    SwitchDriver,
+    missing_calls,
+)
 from robot_components.part import PartComponent
 from robot_components.robot import (
     ACTUATOR_INPUTS,
@@ -43,6 +52,7 @@ from robot_components.robot import (
     RobotComponent,
 )
 from robot_components.servo import ServoComponent
+from robot_components.switch import SwitchComponent
 
 
 def __getattr__(name: str):
@@ -61,5 +71,5 @@ __all__ = ["ACTUATOR_INPUTS", "GETS", "STANDARD_INPUTS", "STANDARD_OUTPUTS", "Ca
            "CameraDriver", "ConveyorComponent", "ConveyorDiagnostics", "ConveyorDriver", "Diagnostics", "Finding",
            "HyperspectralCameraComponent", "HyperspectralCameraDiagnostics", "PartComponent", "PartDriver",
            "RgbdCameraComponent",
-           "RgbdCameraDiagnostics", "RobotComponent", "ServoComponent", "ServoDiagnostics", "ServoDriver", "diagnose",
+           "RgbdCameraDiagnostics", "RobotComponent", "ServoComponent", "ServoDiagnostics", "ServoDriver", "SwitchComponent", "SwitchDiagnostics", "SwitchDriver", "diagnose",
            "initial_state", "missing_calls", "observe", "transition"]

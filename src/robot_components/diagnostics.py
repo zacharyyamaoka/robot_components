@@ -74,6 +74,27 @@ class HyperspectralCameraDiagnostics(CameraDiagnostics):
     frame_rate: None = None
 
 
+# WHY 1 Hz (agent, 2026-12-10): a relay switch has no control loop to match (unlike the servo's and the belt's 50 Hz), so its
+# slowest sane read is the cell's diagnostics cadence (Config.dx_period_s, 1 s); a component placed faster only warns later
+# than it could. The warn is GAP_FACTOR periods, as every spec here.
+SWITCH_HZ = 1.0
+
+
+@dataclass(frozen=True)
+class SwitchDiagnostics(Diagnostics):
+    """A switch's live diagnostics from its robot_msgs ``SwitchState`` readings (on, as the device reads it back): is it
+    answering, and is its stamp moving.
+
+    WHY here, not in robot_diagnostics (2026-12-10, the switch part type): robot_diagnostics has no switch spec yet; this
+    is pure data in its shape from its task kinds, so moving it there is a cut and paste. WHY no "read back what was
+    asked" task: the driver already raises when the relay reads back other than commanded (driver_iot_relay's
+    LightPart), and the component holds that as `state.refusal`; a watchdog switching it off is the device working."""
+
+    heartbeat: Heartbeat | None = Heartbeat(limits=at_most(STALE_ERROR_S, warn=GAP_FACTOR / SWITCH_HZ), limits_from="proposed")
+    stamp: Staleness | None = Staleness(source="header.stamp", limits=at_most(STALE_ERROR_S, warn=GAP_FACTOR / SWITCH_HZ),
+                                        limits_from="proposed", title="reading stamp")
+
+
 def dx_due(now_s: float, last_evaluated_s: float | None, period_s: float) -> bool:
     """Whether the diagnostics evaluate this step: never evaluated, the period has passed, or no clock moves.
 
@@ -85,6 +106,6 @@ def dx_due(now_s: float, last_evaluated_s: float | None, period_s: float) -> boo
     return now_s - last_evaluated_s >= period_s
 
 
-__all__ = ["CONVEYOR_HZ", "CameraDiagnostics", "CanBusDiagnostics", "ComputerDiagnostics", "ConveyorDiagnostics",
+__all__ = ["CONVEYOR_HZ", "SWITCH_HZ", "SwitchDiagnostics", "CameraDiagnostics", "CanBusDiagnostics", "ComputerDiagnostics", "ConveyorDiagnostics",
            "Diagnostics", "HyperspectralCameraDiagnostics", "ImuDiagnostics", "RgbdCameraDiagnostics", "ServoDiagnostics",
            "diagnose", "dx_due", "health_of", "initial_state", "observe"]
