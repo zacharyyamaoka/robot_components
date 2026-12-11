@@ -65,7 +65,7 @@ from typing import Any
 from like_keras.component import Component, In, Out, PortRef, call_wires, is_ref, open_block, path, type_name
 from like_keras.system import System, leaves_of, port_of
 
-from robot_components.robot import log_message
+from robot_components.logs import log_message
 
 DEFAULT_HZ = 30.0  # a part that states no period_s (a camera) steps at this rate unless hardware(hz=...) says otherwise
 SEP = "__"  # <child>__<port>: an exposed name one level up (replay's `<child>__<port>`)

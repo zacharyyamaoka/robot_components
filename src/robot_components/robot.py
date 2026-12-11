@@ -72,6 +72,7 @@ from typing import TYPE_CHECKING, Any
 from like_keras.component import Component, In, Out, path
 
 from robot_components.diagnostics import dx_due
+from robot_components.logs import log_message
 from robot_components.status import transition
 
 if TYPE_CHECKING:
@@ -79,7 +80,7 @@ if TYPE_CHECKING:
 
     from like_keras.component import RuntimeReport
     from robot_msgs.interaction import CommandRequest, UserResponse
-    from robot_msgs.std import DiagnosticRecord, LogRecord
+    from robot_msgs.std import DiagnosticRecord
 
 Finding = tuple[str, str, str]  # (level, code, message): a software step's own verdict; None is healthy
 
@@ -96,17 +97,6 @@ STANDARD_OUTPUTS = ("current_state", "current_config", "diagnostics", "status", 
 """The ports every robot component has; an actuator part adds `set_state`. A type may add its own after these."""
 
 SEVERITY = {"ok": 0, "unknown": 1, "warn": 2, "error": 3}  # what "the worse" of two levels means (like_keras A22)
-
-
-def log_message(record: logging.LogRecord) -> LogRecord:
-    """A stdlib log record (`self.log`'s) as a robot_msgs LogRecord: its path (the logger's name, the component's
-    path), the step it was logged in, its level, its text; a coded event's code and args ride in header.meta."""
-    from robot_msgs.std import Header, LogRecord
-
-    meta = getattr(record, "lk_event_meta", None)
-    return LogRecord(header=Header(stamp=record.created, meta=meta) if meta else Header(stamp=record.created),
-                     path=record.name, tick=int(getattr(record, "lk_tick", 0)), level=record.levelno,
-                     message=record.getMessage())
 
 
 def runtime_condition(report: RuntimeReport) -> tuple[str, str, str] | None:
