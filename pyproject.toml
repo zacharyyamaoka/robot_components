@@ -18,6 +18,11 @@ requires-python = ">=3.12"
 dependencies = ["robot-msgs>=0.34.0", "like-keras>=0.1.0", "robot-state-machine>=0.1.0",
                 "robot-diagnostics>=0.2.0"]
 
+[project.optional-dependencies]
+# WHY an extra (like_keras A75 moved the hardware tree here): robot_components.hardware wraps robot_models parts by their
+# Contract, looked up lazily when a part is wrapped; nothing else in src/ needs robot_models.
+hardware = ["robot-models-lib"]
+
 [dependency-groups]
 # WHY robot-models-lib + numpy in dev only: the tests run robot_models' generic driver and its conformance suite through
 # the components; nothing in src/ imports either. pygments builds the report's highlighted code.

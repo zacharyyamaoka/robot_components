@@ -48,13 +48,17 @@ print(out.current_state.position, out.status, out.diagnostics.level)
 
 - `RobotComponent(lk.Component)`: the base of every component of the robotic system, hardware or software, with one
   set of standard ports (in: `set_config`, `request`, `control`; out: `current_state`, `current_config`,
-  `diagnostics`, `status`, `response`; `health` follows `diagnostics`). Inside it, "the cell": a pure status state
-  machine (`transition`, robot_msgs std.MODES) and diagnostics evaluated about once a second.
+  `diagnostics`, `status`, `response`, `log`, `metrics`). like_keras's Component declares no port (its A75):
+  `diagnostics` is the robot's health ("dx"), rolled up with what the runtime saw. Inside it, "the cell": a pure status
+  state machine (`transition`, robot_msgs std.MODES) and diagnostics evaluated about once a second.
 - `PartComponent`: a driver inside, reached only through its `typing.Protocol` (`robot_components.driver_protocols`,
   stdlib + robot_msgs only, so drivers never import like_keras). `ServoComponent`, `CameraComponent`,
   `RgbdCameraComponent` on it. Each type's diagnostics are robot_diagnostics' spec of plain frozen data
   (`ServoDiagnostics`, `CameraDiagnostics`, `RgbdCameraDiagnostics`): `observe` on every read into the component's
   `dx_state`, `diagnose` about once a second.
+- The hardware tree, moved from like_keras (A75): `robot_components.hardware` (`hardware`, `PartTree`,
+  `part_component`, `serve_hardware`, `attach_hardware`, `place_parts`) and `robot_components.hardware_interface`
+  (`serve_hardware_interface`, `attached_hardware_interface`, `AttachedBackend`).
 
 **Out of scope, and where to look instead:**
 
@@ -80,9 +84,9 @@ One record per real decision, in [`docs/peps/`](docs/peps/) (newest first; all o
 [docs site](https://robot-components.zacharyyamaoka.com/peps/)).
 
 <!-- package-graph:decisions — generated from docs/peps frontmatter by tools/package_graph.py -->
+- [0005 · RobotComponent declares the robot domain's log, metrics and diagnostics ports itself, and the hardware tree moved here from like_keras (like_keras A75)](docs/peps/0005-robotcomponent-declares-the-robot-domain-s-log-metrics.md) — accepted, 2026-12-10
 - [0004 · The cell's status machine is an SCXML file stepped by robot_state_machine](docs/peps/0004-the-cell-s-status-machine-is-an-scxml-file.md) — accepted, 2026-12-10
 - [0003 · The cell's status is a pure state machine on readiness only, and diagnostics are per-type pure-data specs evaluated about once a second](docs/peps/0003-the-cell-s-status-is-a-pure-state.md) — accepted, 2026-12-10
-- [0002 · Robot components live in robot_components: RobotComponent(lk.Component) carries the standard robot ports, drivers are plain-Python Protocols](docs/peps/0002-robot-components.md) — accepted, 2026-12-10
 <!-- /package-graph:decisions -->
 
 ## Built on

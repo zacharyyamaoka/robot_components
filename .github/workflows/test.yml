@@ -1,0 +1,26 @@
+name: test
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        python: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      # WHY --no-sources and the siblings from their GitHub main (robot_joint_limits' test.yml shape): pyproject's
+      # [tool.uv.sources] are this machine's checkouts, and PyPI has none of them at the versions pinned here (the
+      # same list docs.yml installs). The driver_* twins are optional: their rows skip when a checkout is missing.
+      - name: install
+        run: |
+          uv venv --python ${{ matrix.python }} .venv
+          uv pip install --python .venv --no-sources --group dev \
+            "robot-msgs @ git+https://github.com/zacharyyamaoka/robot_msgs@main" \
+            "like_keras @ git+https://github.com/zacharyyamaoka/like_keras@main" \
+            "robot-models-lib @ git+https://github.com/zacharyyamaoka/robot_models@main" \
+            "robot-diagnostics @ git+https://github.com/zacharyyamaoka/robot_diagnostics@main" \
+            "robot-state-machine @ git+https://github.com/zacharyyamaoka/robot_state_machine@main" \
+            -e .
+      - run: BAM_LANE_NO_DEVICES=1 .venv/bin/python -m pytest -q

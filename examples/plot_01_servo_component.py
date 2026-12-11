@@ -4,7 +4,7 @@
 
 A plain-Python servo driver (no like_keras import) inside a `ServoComponent`: step it toward a target, then heat it
 past the over-temperature rule. The top plot is `current_state.position`; the bottom is the `diagnostics` level the
-component computed from the driver's state, and lk's `health`, which follows it.
+component computed from the driver's state: the robot domain's health ("dx"; like_keras has no health of its own).
 """
 
 import matplotlib.pyplot as plt
@@ -52,14 +52,13 @@ driver = FirstOrderServo("hinge")
 servo = ServoComponent(driver=driver)
 command = ServoCommand(name=("hinge",), position=np.array([np.radians(30.0)]))  # robot_msgs is SI; shown in degrees
 
-positions, levels, healths = [], [], []
+positions, levels = [], []
 for step in range(40):
     driver.temperature = 30.0 if step < 25 else 95.0  # the motor overheats at step 25
     out = servo.update(set_state=command)
     positions.append(float(np.degrees(out.current_state.position[0])))
     levels.append(out.diagnostics.level)
-    healths.append(servo._lk.own[0])  # lk's health facility, as a system-wide health walk reads it
-print(f"position {positions[-1]:.1f} deg, diagnostics {levels[-1]} {out.diagnostics.code}, health {healths[-1]}")
+print(f"position {positions[-1]:.1f} deg, diagnostics {levels[-1]} {out.diagnostics.code}")
 
 rank = {"ok": 0, "warn": 1, "error": 2}
 figure, (top, bottom) = plt.subplots(2, 1, figsize=(6.4, 4), sharex=True, height_ratios=(2, 1))
@@ -69,8 +68,6 @@ top.set_ylabel("degrees", fontsize=12)
 top.legend(fontsize=10, loc="lower right")
 bottom.step(range(40), [rank[level] for level in levels], where="post", color="#d62728", linewidth=2.5,
             label="diagnostics.level")
-bottom.step(range(40), [rank.get(level, 0) for level in healths], where="post", color="#ff7f0e", linestyle=":",
-            linewidth=2, label="health (follows diagnostics)")
 bottom.set_yticks([0, 1, 2], ["ok", "warn", "error"], fontsize=11)
 bottom.set_xlabel("step", fontsize=12)
 bottom.legend(fontsize=9, loc="upper left")

@@ -65,7 +65,7 @@ from robot_models.interfaces.joint_model import joint_model_part
 from robot_models.joint_model import RigidJointModel
 from robot_models.sensors.camera_model import IdealScene, PinholeCameraModel
 
-FACILITY = ("log", "health", "metrics")
+FACILITY = ("log", "metrics")  # A75: RobotComponent's reporting ports, the same on every type (left out of ports_of)
 
 
 def unique(prefix: str) -> str:
@@ -203,7 +203,8 @@ def test_every_robot_component_exposes_the_same_standard_ports(cls):
     assert ("set_state" in ins) == (cls in ACTUATORS)
     if issubclass(cls, pt.PartComponent):  # a part's only other input is set_state; software has its own inputs
         assert set(ins) - set(pt.STANDARD_INPUTS) <= set(pt.ACTUATOR_INPUTS)
-    assert all(name in cls._lk_ports for name in FACILITY), "log, health and metrics: lk.Component's own"
+    assert "health" not in cls._lk_ports, "health is diagnostics in the robot domain (like_keras A75)"
+    assert all(cls._lk_ports[name].monitor for name in ("diagnostics", "log", "metrics")), "lk top reads them"
     for name in pt.STANDARD_OUTPUTS:  # one type per standard port that is not the part type's own message
         if name in ("diagnostics", "status", "response"):
             assert type_name(cls._lk_ports[name].type) == type_name(pt.RobotComponent._lk_ports[name].type), name
@@ -566,28 +567,27 @@ def test_a_stale_state_is_diagnosed_by_the_component():
     assert "Stamp.AboveWarnLimit" not in codes[:3] and codes[-1] == "Stamp.AboveWarnLimit", codes
 
 
-def test_the_component_health_mirrors_its_diagnostics():
-    """lk's `health` is set from `diagnostics` every step, both ways: error with the fault, a warning while the cleared
-    fault is still in the window, ok once it has left."""
+def test_the_component_health_is_its_diagnostics():
+    """Since like_keras A75 there is no health facility to mirror: `diagnostics` is the health, both ways: error with
+    the fault, a warning while the cleared fault is still in the window, ok once it has left."""
     driver = StateOnlyServo()
     servo = ClockedServo(driver=driver)
     servo.__dict__["clock"] = 100.0
     driver.next["fault"] = 7
     out = servo.update()
-    assert out.diagnostics.level == "error"
-    assert servo._lk.own == ("error", "ServoFault.7"), "the health facility reads the diagnostics' level and code"
+    assert (out.diagnostics.level, out.diagnostics.code) == ("error", "ServoFault.7")
     driver.next["fault"] = 0
     servo.__dict__["clock"] = 100.02
     out = servo.update()
-    assert out.diagnostics.level == "warn" and servo._lk.own == ("warn", out.diagnostics.code)
+    assert out.diagnostics.level == "warn"
     servo.__dict__["clock"] = 111.0
-    servo.update()
-    assert servo._lk.own == ("ok", "")
+    out = servo.update()
+    assert (out.diagnostics.level, out.diagnostics.code) == ("ok", "")
 
 
 def test_a_system_health_walk_never_reads_a_failing_part_as_ok():
-    """Running: the `health` facility port a system-wide walk listens on carries the failing part's error (the
-    dispatcher's rule, 2026-12-10: health is derived from the robot diagnostics port)."""
+    """Running: the `diagnostics` port a system-wide walk listens on carries the failing part's error (like_keras A75:
+    the robot domain's health port; `cell.diagnostics` fans in every robot component's)."""
 
     class HealthWatch(lk.Component):
         servo_health = lk.In(DiagnosticRecord, optional=True)
@@ -604,7 +604,7 @@ def test_a_system_health_walk_never_reads_a_failing_part_as_ok():
     with lk.System(unique("cell")) as cell:
         servo, watch = pt.ServoComponent(driver=driver), HealthWatch()
         servo_out = servo()
-        watch(servo_health=servo_out.health)
+        watch(servo_health=servo_out.diagnostics)
     deployment = lk.Deployment(cell)
     deployment.place(cell.servo, hz=50)
     deployment.place(cell.watch, hz=50)

@@ -17,6 +17,10 @@ SRC = Path(__file__).resolve().parents[1] / "src" / "robot_components"
 ALLOWED = {"robot_msgs", "like_keras", "robot_state_machine", "robot_diagnostics",
            "robot_components"}
 PROTOCOL_ALLOWED = {"robot_msgs"}  # driver_protocols.py: what a driver may import to name its protocol
+# WHY two pinned exceptions (like_keras CONTRACT §15 A75, 2026-12-10): the robot adapter moved here from like_keras.
+# hardware.py's generated parts ARE robot_models Contracts, so it looks them up (contract_of, utility_result: lazily,
+# when a part is wrapped); hardware_interface.py's arrays are numpy, robot_msgs' own dependency. Nothing else may.
+MOVED = {"hardware.py": {"robot_models"}, "hardware_interface.py": {"numpy"}}
 
 
 def roots(source: str) -> set[str]:
@@ -32,7 +36,7 @@ def roots(source: str) -> set[str]:
 def violations(src: Path = SRC) -> list[str]:
     bad = []
     for path in sorted(src.rglob("*.py")):
-        allowed = PROTOCOL_ALLOWED if path.name == "driver_protocols.py" else ALLOWED
+        allowed = PROTOCOL_ALLOWED if path.name == "driver_protocols.py" else ALLOWED | MOVED.get(path.name, set())
         bad += [f"{path.name}: imports {root}" for root in sorted(roots(path.read_text(encoding="utf-8")) - allowed)]
     return bad
 
