@@ -1,9 +1,8 @@
-# Tests, the package-graph check, then the docs site to https://robot-components.zacharyyamaoka.com/ (Cloudflare, behind
-# Access). A red test stops the run, and so does a broken docs build (--strict: dead links, missing snippets): nothing red
-# deploys. WHY no `|| echo` on pytest (2026-12-10): it let 8 red tests through as a green run.
-# WHY Cloudflare, not GitHub Pages (Zach, 2026-11-25): the repo is private, and GitHub Free cannot publish Pages from a
-# private repo; a public page could leak commit messages. tools/deploy-site refuses a host no Access app covers and takes
-# the Worker down if the page answers without a sign-in. Needs repo secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
+# Tests, the package-graph check, then the docs site to https://zacharyyamaoka.github.io/robot_components/ (GitHub Pages).
+# WHY Pages, not Cloudflare Access (2026-12-11): the repo went public, and a public repo's docs go on github.io
+# (vault memory feedback_private_pages_on_cloudflare). The Cloudflare Worker is left in place, no longer deployed.
+# A red test stops the run, and so does a broken docs build (--strict): nothing red deploys.
+# WHY no `|| echo` on pytest (2026-12-10): it let 8 red tests through as a green run.
 name: docs
 on:
   push:
@@ -11,8 +10,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  pages: write
+  id-token: write
 concurrency:
-  group: docs
+  group: pages
   cancel-in-progress: true
 env:
   # WHY git URLs: pyproject's [tool.uv.sources] are this machine's checkouts (/home/bam/...); CI has none.
@@ -46,13 +47,16 @@ jobs:
         run: .ci-venv/bin/python -m pytest -q tests
       - name: Docs
         run: .ci-venv/bin/mkdocs build --strict
-      - name: Deploy (Cloudflare, behind Access)
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::warning::CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID are not set; built, not deployed."
-            exit 0
-          fi
-          tools/deploy-site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: docs
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
