@@ -79,6 +79,7 @@ One record per real decision, in [`docs/peps/`](docs/peps/) (newest first; all o
 [docs site](https://robot-components.zacharyyamaoka.com/peps/)).
 
 <!-- package-graph:decisions — generated from docs/peps frontmatter by tools/package_graph.py -->
+- [0003 · The cell's status is a pure state machine on readiness only, and diagnostics are per-type pure-data specs evaluated about once a second](docs/peps/0003-the-cell-s-status-is-a-pure-state.md) — accepted, 2026-12-10
 - [0002 · Robot components live in robot_components: RobotComponent(lk.Component) carries the standard robot ports, drivers are plain-Python Protocols](docs/peps/0002-robot-components.md) — accepted, 2026-12-10
 - [0001 · robot-components follows the package standard (package_template)](docs/peps/0001-adopt-the-package-standard.md) — accepted, 2026-12-10
 <!-- /package-graph:decisions -->
