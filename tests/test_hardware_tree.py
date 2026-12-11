@@ -256,7 +256,8 @@ def test_importing_like_keras_still_loads_no_robot_msgs():
 
 
 def test_an_ideal_part_and_a_hardware_interface_adapted_part_need_no_component_change():
-    from test_part_conformance import loopback_servo  # robot_models' own robot_msgs-loopback HardwareInterface servo
+    # WHY importorskip: the loopback servo lives in robot_drivers' tests/, on sys.path only beside a checkout (not in CI).
+    loopback_servo = pytest.importorskip("test_part_conformance").loopback_servo
 
     ideal, adapted = rm.IdealServo("hinge"), loopback_servo()
     leaves = [lkp.part_component(part, rm.SERVO) for part in (ideal, adapted)]
@@ -424,10 +425,11 @@ def test_ports_without_a_wire_layout_stay_off_the_socket_and_are_named():
     try:
         sheet = core.describe()
         assert "arm__j1__read" in sheet["exposed"] and "front_camera__settings" in sheet["exposed"]
-        assert "arm__j1__settings" not in sheet["exposed"], "ServoSettings is not a robot_msgs message yet"
+        # WHY exposed now (robot_drivers PEP 0003): ServoSettings became robot_msgs' message, so it has a wire layout.
+        assert "arm__j1__settings" in sheet["exposed"]
         assert "front_camera__read" not in sheet["exposed"], "the codec drops an Image's dtype and shape"
         left = lkp.off_the_socket(core)
-        assert "arm__j1__settings" in left and "ServoSettings" in left["arm__j1__settings"]
+        assert "arm__j1__settings" not in left
         assert "Image" in left["front_camera__read"]
     finally:
         core.stop()

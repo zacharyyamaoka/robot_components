@@ -26,14 +26,9 @@ hardware = ["robot-models-lib"]
 [dependency-groups]
 # WHY robot-models-lib + numpy in dev only: the tests run robot_models' generic driver and its conformance suite through
 # the components; nothing in src/ imports either. pygments builds the report's highlighted code.
-dev = ["pytest>=8", "robot-models-lib", "numpy>=1.26", "pygments>=2.17"]
 # WHY robot-drivers (robot_drivers PEP 0001, 2026-12-10): the generic driver, the Ideal parts and the conformance suite
-# the tests run moved there from robot_models; the old robot_models.interfaces names are aliases of it.
-# WHY its own group, not `dev` (2026-12-10): robot_drivers has no GitHub remote and is not on PyPI, so CI's
-# `uv pip install --no-sources --group dev` could not resolve it and the install failed. The tests reach it through
-# sys.path (ROBOT_DRIVERS_SRC, default ~/robot_drivers), not as an installed package; `uv sync` here still installs it
-# (default-groups below). Fold it back into `dev` once robot_drivers is fetchable from CI.
-drivers = ["robot-drivers"]
+# the tests run moved there from robot_models. Back in `dev` since 2026-12-11: robot_drivers is public, so CI fetches it.
+dev = ["pytest>=8", "robot-models-lib", "numpy>=1.26", "pygments>=2.17", "robot-drivers"]
 # WHY pinned majors: every package's site must look the same; bump them here in the template, then `copier update`.
 docs = [
     "mkdocs>=1.6,<2",          # 2.0 drops plugins; stay on 1.x until Zensical
@@ -57,7 +52,7 @@ packages = ["src/robot_components"]
 testpaths = ["tests"]
 
 [tool.uv]
-default-groups = ["dev", "drivers"]
+default-groups = ["dev"]
 
 [tool.uv.sources]
 # WHY absolute paths (as robot_models names robot-msgs): Zach's own packages are local checkouts on this machine; a
