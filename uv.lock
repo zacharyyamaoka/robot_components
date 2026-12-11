@@ -1135,6 +1135,15 @@ wheels = [
 ]
 
 [[package]]
+name = "python-statemachine"
+version = "3.2.2"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/5f/30/52678909680544def104120a59fa64baf506b288702c600adb593a3479f8/python_statemachine-3.2.2.tar.gz", hash = "sha256:5968c5e07a537f7531b8b1d0a0d5067a3452c88941fa0ac6c244870d48f78325", size = 858814, upload-time = "2026-10-14T00:46:36.305Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/85/d1/d722672f4bfbe1176588157e0f9fa6dd5331a71922bed36aca0e79271535/python_statemachine-3.2.2-py3-none-any.whl", hash = "sha256:141d20e00776815692e424d3df825b1bd7ccaeedc6fda7787ddf249e767e1676", size = 167322, upload-time = "2026-10-14T00:46:34.988Z" },
+]
+
+[[package]]
 name = "pyyaml"
 version = "6.0.4"
 source = { registry = "https://pypi.org/simple" }
@@ -1232,6 +1241,7 @@ source = { editable = "." }
 dependencies = [
     { name = "like-keras" },
     { name = "robot-msgs" },
+    { name = "robot-state-machine" },
 ]
 
 [package.dev-dependencies]
@@ -1256,6 +1266,7 @@ docs = [
 requires-dist = [
     { name = "like-keras", editable = "/home/bam/like_keras" },
     { name = "robot-msgs", editable = "/home/bam/robot_msgs" },
+    { name = "robot-state-machine", editable = "/home/bam/robot_state_machine" },
 ]
 
 [package.metadata.requires-dev]
@@ -1337,6 +1348,30 @@ requires-dist = [
     { name = "viser", marker = "extra == 'viser'", specifier = "==1.1.1" },
 ]
 provides-extras = ["viz", "ros", "rerun", "viser", "test"]
+
+[[package]]
+name = "robot-state-machine"
+version = "0.1.0"
+source = { editable = "/home/bam/robot_state_machine" }
+dependencies = [
+    { name = "python-statemachine" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "python-statemachine", specifier = ">=3.2,<4" }]
+
+[package.metadata.requires-dev]
+dev = [{ name = "pytest", specifier = ">=8" }]
+docs = [
+    { name = "matplotlib", specifier = ">=3.9" },
+    { name = "mkdocs", specifier = ">=1.6,<2" },
+    { name = "mkdocs-gallery", specifier = ">=0.10" },
+    { name = "mkdocs-glightbox", specifier = ">=0.4" },
+    { name = "mkdocs-material", specifier = ">=9.7,<10" },
+    { name = "mkdocs-panzoom-plugin", specifier = ">=0.5" },
+    { name = "mkdocstrings", extras = ["python"], specifier = ">=0.29" },
+    { name = "pillow", specifier = ">=11" },
+]
 
 [[package]]
 name = "selectolax"

@@ -44,13 +44,13 @@ flowchart LR
 | `(Bool) control` | `control` input, held in `state.control_enabled` (default True) | `robot.py` `forward` |
 | `my_function()` | `step` (a part: `act` + `driver.read()` + `observe`) | `robot.py`, `part.py` |
 | `diagnostics()` → `dx` | the type's spec (`ServoDiagnostics`, `CameraDiagnostics`, ...: pure data) evaluated by `evaluate` on the saved state, when `dx_due` (Config `dx_period_s`, 1 s by default) | `diagnostics.py`, `part.py` `diagnose_now` |
-| State Machine → `status` | `transition(previous, error=, diagnostics_level=, control_enabled=, driver_status=)` | `status.py` |
+| State Machine → `status` | `transition(previous, error=, diagnostics_level=, control_enabled=, driver_status=)` | `machines/part_status.scxml`, stepped by `status.py` |
 | `config`, `state`, `logs`, `dx`, `status` out | `current_config`, `current_state`, lk `log`, `diagnostics` (+ lk `health`), `status` | `robot.py` |
 | `data_sync()`, `data_spliter()`, `result_handler()`, `data` out | not built: needed once a component fuses async inputs | |
 
 ## The state machine
 
-First match wins. Each row's reason is a `WHY` comment beside it in `status.py`.
+First match wins. The rows are an SCXML file, [`machines/part_status.scxml`](https://github.com/zacharyyamaoka/robot_components/blob/main/src/robot_components/machines/part_status.scxml), stepped by [robot_state_machine](https://github.com/zacharyyamaoka/robot_state_machine) (PEP 0004); each row's reason is a WHY comment beside it there.
 
 | # | When | Status |
 |---|---|---|

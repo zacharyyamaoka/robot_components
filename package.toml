@@ -29,3 +29,9 @@ name = "like_keras"
 url = "https://github.com/zacharyyamaoka/like_keras"
 kind = "ours"
 for = "the component runtime: ports, steps, deployments"
+
+[[built_on]]
+name = "robot-state-machine"
+url = "https://github.com/zacharyyamaoka/robot_state_machine"
+kind = "ours"
+for = "stepping the cell's status machine (machines/part_status.scxml)"
