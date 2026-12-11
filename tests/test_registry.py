@@ -112,11 +112,10 @@ def test_options_reach_the_component():
 
 
 def test_a_driver_no_outside_describes_is_refused_naming_contract():
-    class Thermal(rd.IdealCamera):
-        kind = "thermal"
-
+    thermal = rd.IdealCamera("ir", "rgb")
+    thermal.kind = "thermal"  # no camera outside has this kind
     with pytest.raises(TypeError, match="contract="):
-        rc.component(Thermal("ir", "rgb"))
+        rc.component(thermal)
 
     class Mystery:
         name = "x"

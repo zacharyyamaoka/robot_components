@@ -11,6 +11,7 @@
                                         ConveyorDiagnostics, HyperspectralCameraDiagnostics, SwitchDiagnostics are
                                         diagnostics.py's own)
     transition                          the cell's status state machine, a pure function (status.py)
+    component(driver)                   any driver inside its part type's component (registry.py; COMPONENT_CLASS)
 
 Zach, 2026-12-10: "RobotComponent actually 100% needs to [live] in our domain because we get the robot_msgs and like
 keras should not depend on robot_msgs!!!"; "you can have like robot_components where we wrap the driver with like
@@ -46,6 +47,7 @@ from robot_components.driver_protocols import (
     missing_calls,
 )
 from robot_components.part import PartComponent
+from robot_components.registry import COMPONENT_CLASS, component
 from robot_components.robot import (
     ACTUATOR_INPUTS,
     GETS,
@@ -70,7 +72,7 @@ def __getattr__(name: str):
     raise AttributeError(f"module 'robot_components' has no attribute {name!r}")
 
 
-__all__ = ["ACTUATOR_INPUTS", "GETS", "STANDARD_INPUTS", "STANDARD_OUTPUTS", "CameraComponent", "CameraDiagnostics",
+__all__ = ["ACTUATOR_INPUTS", "COMPONENT_CLASS", "component", "GETS", "STANDARD_INPUTS", "STANDARD_OUTPUTS", "CameraComponent", "CameraDiagnostics",
            "CameraDriver", "CanBusComponent", "CanBusDiagnostics", "CanBusDriver", "ConveyorComponent", "ConveyorDiagnostics", "ConveyorDriver", "Diagnostics", "Finding",
            "HyperspectralCameraComponent", "HyperspectralCameraDiagnostics", "PartComponent", "PartDriver",
            "RgbdCameraComponent",
