@@ -14,7 +14,8 @@ from pathlib import Path
 SRC = Path(__file__).resolve().parents[1] / "src" / "robot_components"
 # WHY robot_state_machine (Zach, 2026-12-10, "each diagnostics component to have like a state machine"): the cell steps
 # its status table as an SCXML machine (docs/peps/0004).
-ALLOWED = {"robot_msgs", "like_keras", "robot_state_machine", "robot_components"}
+ALLOWED = {"robot_msgs", "like_keras", "robot_state_machine", "robot_diagnostics",
+           "robot_components"}
 PROTOCOL_ALLOWED = {"robot_msgs"}  # driver_protocols.py: what a driver may import to name its protocol
 
 

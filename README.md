@@ -52,8 +52,9 @@ print(out.current_state.position, out.status, out.diagnostics.level)
   machine (`transition`, robot_msgs std.MODES) and diagnostics evaluated about once a second.
 - `PartComponent`: a driver inside, reached only through its `typing.Protocol` (`robot_components.driver_protocols`,
   stdlib + robot_msgs only, so drivers never import like_keras). `ServoComponent`, `CameraComponent`,
-  `RgbdCameraComponent` on it. Each type's diagnostics are a spec of plain frozen data (`ServoDiagnostics`,
-  `CameraDiagnostics`, `RgbdCameraDiagnostics`: variables and thresholds), evaluated by one pure `evaluate`.
+  `RgbdCameraComponent` on it. Each type's diagnostics are robot_diagnostics' spec of plain frozen data
+  (`ServoDiagnostics`, `CameraDiagnostics`, `RgbdCameraDiagnostics`): `observe` on every read into the component's
+  `dx_state`, `diagnose` about once a second.
 
 **Out of scope, and where to look instead:**
 
@@ -93,6 +94,7 @@ One record per real decision, in [`docs/peps/`](docs/peps/) (newest first; all o
 | [robot-msgs](https://github.com/zacharyyamaoka/robot_msgs) | ours | the robot ports' message types (ServoState, Image, DiagnosticRecord, CommandRequest) |
 | [like_keras](https://github.com/zacharyyamaoka/like_keras) | ours | the component runtime: ports, steps, deployments |
 | [robot-state-machine](https://github.com/zacharyyamaoka/robot_state_machine) | ours | stepping the cell's status machine (machines/part_status.scxml) |
+| [robot-diagnostics](https://github.com/zacharyyamaoka/robot_diagnostics) | ours | each part type's diagnostics spec and observe / diagnose, run inside the component |
 <!-- /package-graph:built-on -->
 <!-- --8<-- [end:built-on] -->
 

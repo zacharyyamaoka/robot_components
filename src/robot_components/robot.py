@@ -38,13 +38,13 @@ so a component whose diagnostics say error must never report health ok there. `_
 set, every step.
 
 like_keras is a domain-free subsystem and depends on no robot_msgs; this package is where the robot domain meets it
-(robot_msgs + like_keras, nothing else) — docs/peps/0002.
+(robot_msgs + like_keras, and robot_diagnostics, which stands on robot_msgs alone) — docs/peps/0002.
 
 The inside of the cell (Zach's Sep 4 drawing, docs/explanation/cell.md), box by box:
 
     my_function()     `step` (a part: its driver's read, behind its Protocol)
-    diagnostics()     `diagnose_now` on a slow cadence (`dx_due`, Config.dx_period_s, ~1 Hz); a part evaluates its
-                      Config.dx spec (robot_components.diagnostics) against the state it saved
+    diagnostics()     `diagnose_now` on a slow cadence (`dx_due`, Config.dx_period_s, ~1 Hz); a part observes every
+                      read into `state.dx_state` and diagnoses it with its Config.dx spec (robot_diagnostics)
     State Machine     robot_components.status.transition(previous, error, diagnostics level, control, driver status)
     (Bool) control    the `control` input, held in `state.control_enabled`
 
@@ -62,12 +62,14 @@ from typing import TYPE_CHECKING, Any
 
 from like_keras.component import Component, In, Out, path
 
-from robot_components.diagnostics import Finding, dx_due
+from robot_components.diagnostics import dx_due, health_of
 from robot_components.status import transition
 
 if TYPE_CHECKING:
     from robot_msgs.interaction import CommandRequest, UserResponse
     from robot_msgs.std import DiagnosticRecord
+
+Finding = tuple[str, str, str]  # (level, code, message): a software step's own verdict; None is healthy
 
 WRITE_DRY_RUN = (1.0,)  # CommandRequest.args of a dry run (like_keras.part's convention, kept so both answer alike)
 
@@ -110,10 +112,11 @@ class RobotComponent(Component):
         status: str = ""  # the last status
         refusal: str = ""  # this step's refused set_config or set_state, "" when none
         control_enabled: bool = True  # the `control` input as last received (enabled until a False arrives)
-        finding: Any = None  # the newest finding a software step returned (a part evaluates its spec instead)
+        finding: Any = None  # the newest finding a software step returned (a part diagnoses its spec instead)
         diagnosed_at: float | None = None  # now() at the last diagnostics evaluation
-        last_stamp: float | None = None
-        unchanged_steps: int = 0
+        # WHY plain data in State (Zach, 2026-12-10: "it should emit it dx_state that you save in the state of the
+        # component"): robot_diagnostics' observe() folds every read into it; it survives get/set state and JSON.
+        dx_state: dict | None = None
 
     set_config = In(object, optional=True, fresh=True)
     request = In("interaction/CommandRequest", optional=True, fresh=True)
@@ -157,10 +160,23 @@ class RobotComponent(Component):
         """`DiagnosticRecord.path`: this component's path (a part: its driver's name)."""
         return path(self)
 
-    def diagnose_now(self) -> Finding | None:
-        """The diagnostics() box, called only when the diagnostics are due: the finding from what the component saved.
-        A software component's is the newest finding its `step` returned; a part evaluates its spec."""
-        return self.state.finding
+    def dx_clock(self) -> float:
+        """The clock the diagnostics' windows are measured on: now(), or wall time under eager `update()`.
+        WHY (robot_diagnostics PEP 0002): eager now() is 0.0, and a 10 s window on a clock that never moves would never
+        let a cleared condition age out."""
+        now = self.now()
+        return now if now > 0.0 else time.monotonic()
+
+    def diagnose_now(self, now: float) -> DiagnosticRecord:
+        """The diagnostics() box, called only when the diagnostics are due: the rollup record from what the component
+        saved (its `mode` is set by the caller). A software component's is the newest finding its `step` returned; a
+        part diagnoses its spec over `state.dx_state`."""
+        from robot_msgs.std import DiagnosticRecord, Header
+
+        level, code, message = self.state.finding or ("ok", "", "")
+        return DiagnosticRecord(header=Header(stamp=now), path=self.diagnostic_path(), level=level, code=code,
+                                message=message, mode="offline", expected_period_s=self._expected_period(),
+                                uptime_s=self._uptime())
 
     # ------------------------------------------------------------------------------------------ the step
 
@@ -182,12 +198,12 @@ class RobotComponent(Component):
         if values.get("current_state") is not None:
             self.state.current_state = values["current_state"]
         due = dx_due(self.now(), self.state.diagnosed_at, self.config.dx_period_s) or "diagnostics" in publish
-        finding = self._finding(error) if due else None
-        status = self._status(publish, error=error, level=finding[0] if due else self._held_level())
+        record = self._evaluate(error) if due else None
+        status = self._status(publish, error=error, level=record.level if due else self._held_level())
         if not due and status is not None:  # WHY: the record carries the mode, so a new status re-evaluates now
-            due, finding = True, self._finding(error)
+            record = self._evaluate(error)
         values.update(current_config=config, status=status, response=response,
-                      diagnostics=self._diagnose(finding) if due else None)
+                      diagnostics=self._diagnose(record) if record is not None else None)
         return tuple(values.get(name) for name in type(self)._lk_outs)
 
     # ------------------------------------------------------------------------------------------ shared pieces
@@ -271,33 +287,30 @@ class RobotComponent(Component):
         self.state.status = status
         return status if changed or "status" in publish else None
 
-    def _unchanged(self, stamp: float | None) -> int:
-        """Steps in a row the stamp has not moved (0 when it moved)."""
-        if stamp is not None and stamp == self.state.last_stamp:
-            self.state.unchanged_steps += 1
-        else:
-            self.state.unchanged_steps = 0
-        self.state.last_stamp = stamp
-        return self.state.unchanged_steps
+    def _expected_period(self) -> float:
+        return float(self.period() or 1.0)
 
-    def _finding(self, error: BaseException | None) -> Finding:
-        """This evaluation's finding: the core's error if it raised, else `diagnose_now`; ("ok", "", "") when healthy."""
-        if error is not None:
-            return "error", "ReadFailed", f"read() raised {type(error).__name__}: {error}"
-        return self.diagnose_now() or ("ok", "", "")
+    def _uptime(self) -> float:
+        return max(0.0, time.monotonic() - self.__dict__["_lk_started"])
 
-    def _diagnose(self, finding: Finding) -> DiagnosticRecord:
-        """The diagnostics record, and lk's `health` set from it: the one place both are decided."""
+    def _evaluate(self, error: BaseException | None) -> DiagnosticRecord:
+        """This evaluation's rollup record: the core's error if it raised (ReadFailed), else `diagnose_now`."""
+        now = self.dx_clock()
+        if error is None:
+            return self.diagnose_now(now)
         from robot_msgs.std import DiagnosticRecord, Header
 
-        level, code, message = finding
+        return DiagnosticRecord(header=Header(stamp=now), path=self.diagnostic_path(), level="error",
+                                code="ReadFailed", message=f"read() raised {type(error).__name__}: {error}",
+                                mode="offline", expected_period_s=self._expected_period(), uptime_s=self._uptime())
+
+    def _diagnose(self, record: DiagnosticRecord) -> DiagnosticRecord:
+        """The published diagnostics record (with this step's status as its mode), and lk's `health` set from it: the
+        one place both are decided."""
+        record = dataclasses.replace(record, mode=self.state.status or "offline")
         self.state.diagnosed_at = self.now()
-        record = DiagnosticRecord(header=Header(stamp=self.now()), path=self.diagnostic_path(), level=level, code=code,
-                                  message=message, mode=self.state.status or "offline",
-                                  expected_period_s=float(self.period() or 1.0),
-                                  uptime_s=max(0.0, time.monotonic() - self.__dict__["_lk_started"]))
         self.state.diagnostics = record
-        self.health(level, code)
+        self.health(*health_of(record))
         return record
 
 

@@ -25,6 +25,7 @@ missing skips its rows.
 
 from __future__ import annotations
 
+import dataclasses
 import importlib.util
 import json
 import math
@@ -55,6 +56,7 @@ from robot_msgs.sensor import CameraInfo, CameraSettings, Image, RgbdFrame
 from robot_msgs.std import DiagnosticRecord, Header
 
 import robot_components as pt
+from robot_diagnostics import Limits
 import robot_models.interfaces as rm
 from robot_models.interfaces.camera_model import camera_model_part
 from robot_models.interfaces.conformance import Case, run_case
@@ -427,8 +429,12 @@ def test_the_same_camera_component_runs_every_camera_driver(make):
     out = camera.update()
     assert isinstance(out.current_state, Image) and out.current_state.data.ndim == 3 and out.current_state.data.shape[2] == 3
     assert isinstance(out.camera_info, CameraInfo) and isinstance(out.current_config, CameraSettings)
-    assert isinstance(out.diagnostics, DiagnosticRecord) and out.diagnostics.level == "ok", out.diagnostics
+    # WHY warn on the first read (robot_diagnostics 0.2.0): one stamp is no frame rate yet, and a check that cannot judge
+    # is never ok; the second read judges it
+    assert isinstance(out.diagnostics, DiagnosticRecord), out.diagnostics
+    assert (out.diagnostics.level, out.diagnostics.code) == ("warn", "FrameRate.NoIntervals"), out.diagnostics
     out = camera.update()
+    assert out.diagnostics.level == "ok", out.diagnostics
     assert out.camera_info is None and out.current_config is None, "optics and settings publish when they may have changed"
     assert camera.state.current_state is out.current_state
 
@@ -524,41 +530,66 @@ class StateOnlyServo:
         return self._settings
 
 
+class ClockedServo(pt.ServoComponent):
+    """A ServoComponent whose diagnostics clock the test holds (eager update() has none; the component uses wall time)."""
+
+    def dx_clock(self):
+        return self.__dict__["clock"]
+
+
+def diagnosed_after(values: dict, reads: int = 2):
+    """A fresh component whose driver reads `values` `reads` times: its last diagnostics record. WHY fresh per row
+    (robot_diagnostics 0.2.0): a condition stays in the 10 s window, so one component walked through every condition
+    would report the first one all along."""
+    driver = StateOnlyServo()
+    driver.next.update(values)
+    servo = pt.ServoComponent(driver=driver)
+    for _ in range(reads):
+        out = servo.update()
+    return out.diagnostics
+
+
 def test_diagnostics_are_computed_in_the_component_from_the_drivers_state():
     driver = StateOnlyServo()
     assert not hasattr(driver, "diagnostics")
     servo = pt.ServoComponent(driver=driver)
     out = servo.update()
+    assert (out.diagnostics.level, out.diagnostics.code) == ("warn", "Rate.NoIntervals"), "one stamp is no rate yet"
+    out = servo.update()
     assert out.diagnostics.level == "ok" and out.diagnostics.path == driver.name
-    driver.next["fault"] = 33
-    assert (servo.update().diagnostics.level, servo.state.diagnostics.code) == ("error", "ServoFault.33")
-    driver.next.update(fault=0, temperature=95.0)
-    assert servo.update().diagnostics.code == "OverTemperature"
-    driver.next.update(temperature=30.0, effort=1.99)
-    assert servo.update().diagnostics.code == "EffortSaturated"
-    driver.next.update(effort=0.0, velocity=4.0)
-    assert servo.update().diagnostics.code == "OverSpeed"
-    driver.next.update(velocity=0.0)
-    assert servo.update().diagnostics.level == "ok"
+    assert (diagnosed_after({"fault": 33}).level, diagnosed_after({"fault": 33}).code) == ("error", "ServoFault.33")
+    assert diagnosed_after({"temperature": 95.0}).code == "Temperature.MaxAboveErrorLimit"
+    assert diagnosed_after({"effort": 1.99}).code == "Saturation.AboveWarnLimit"
+    assert diagnosed_after({"velocity": 4.0}).code == "Overspeed.AboveWarnLimit"
+    assert diagnosed_after({}).level == "ok"
 
 
 def test_a_stale_state_is_diagnosed_by_the_component():
     driver = StateOnlyServo()
-    servo = pt.ServoComponent(driver=driver, dx=pt.ServoDiagnostics(stale_steps=3))
+    servo = ClockedServo(driver=driver)
     driver.read = lambda: ServoState(name=("j1",), position=np.zeros(1), header=Header(stamp=1.0))
-    codes = [servo.update().diagnostics.code for _ in range(5)]
-    assert codes[:3] == ["", "", ""] and codes[-1] == "StateStale", codes
+    codes = []
+    for step in range(5):  # 20 ms apart on the component's clock; the stamp never moves
+        servo.__dict__["clock"] = 100.0 + 0.02 * step
+        codes.append(servo.update().diagnostics.code)
+    assert "Stamp.AboveWarnLimit" not in codes[:3] and codes[-1] == "Stamp.AboveWarnLimit", codes
 
 
 def test_the_component_health_mirrors_its_diagnostics():
-    """lk's `health` is set from `diagnostics` every step, both ways: error with the fault, ok once it clears."""
+    """lk's `health` is set from `diagnostics` every step, both ways: error with the fault, a warning while the cleared
+    fault is still in the window, ok once it has left."""
     driver = StateOnlyServo()
-    servo = pt.ServoComponent(driver=driver)
+    servo = ClockedServo(driver=driver)
+    servo.__dict__["clock"] = 100.0
     driver.next["fault"] = 7
     out = servo.update()
     assert out.diagnostics.level == "error"
     assert servo._lk.own == ("error", "ServoFault.7"), "the health facility reads the diagnostics' level and code"
     driver.next["fault"] = 0
+    servo.__dict__["clock"] = 100.02
+    out = servo.update()
+    assert out.diagnostics.level == "warn" and servo._lk.own == ("warn", out.diagnostics.code)
+    servo.__dict__["clock"] = 111.0
     servo.update()
     assert servo._lk.own == ("ok", "")
 
@@ -603,25 +634,33 @@ def test_a_refused_configure_is_held_and_logged_never_raised():
 
 
 def test_the_diagnostic_rules_are_pure_functions():
-    """The rules are each type's spec (pure data) and one pure `evaluate` over the saved state (tests/test_cell.py has
-    the full table); was `servo_finding` / `camera_finding` until the cell's diagnostics box (2026-12-10)."""
-    spec = pt.ServoComponent.Config().dx
-    settings = ServoSettings(max_effort=2.0, max_velocity=3.0)
+    """The rules are each type's spec (pure data) and robot_diagnostics' pure `observe` / `diagnose` over a plain-data
+    dx_state (tests/test_cell.py has the full table); was `servo_finding` / `camera_finding` until the cell's
+    diagnostics box, then the placeholder `evaluate` until robot_diagnostics 0.2.0 (2026-12-10)."""
+    spec = pt.ServoComponent.Config().dx.with_settings(ServoSettings(max_effort=2.0, max_velocity=3.0))
 
-    def saved(reading, unchanged_steps=0):
-        return {"reading": reading, "settings": settings, "unchanged_steps": unchanged_steps}
+    def rollup(*readings, period=0.02):
+        dx_state = pt.initial_state(spec)
+        for i, reading in enumerate(readings):
+            dx_state = pt.observe(spec, dx_state, reading, 100.0 + period * i)
+        return pt.diagnose(spec, dx_state, 100.0 + period * (len(readings) - 1), path="j1")[0]
 
-    def state(**values):
+    def state(stamp=1.0, **values):
         return ServoState(name=("j1",), position=np.zeros(1), velocity=np.array([values.get("velocity", 0.0)]),
-                          effort=np.array([values.get("effort", 0.0)]), header=Header(stamp=values.get("stamp", 1.0)))
+                          effort=np.array([values.get("effort", 0.0)]), temperature=np.array([30.0]),
+                          fault=np.array([0]), header=Header(stamp=stamp))
 
-    assert pt.evaluate(spec, saved(state())) is None
-    assert pt.evaluate(spec, saved(state(effort=-1.99)))[1] == "EffortSaturated"
-    assert pt.evaluate(spec, saved(state(), unchanged_steps=spec.stale_steps))[1] == "StateStale"
-    assert pt.evaluate(spec, saved(None))[1] == "NoState"
-    blank = Image(data=np.zeros((4, 4, 3), dtype=np.uint8), encoding="rgb8", header=Header(stamp=1.0))
-    camera = {"image": blank, "depth": None, "unchanged_steps": 0}
-    assert pt.evaluate(pt.CameraComponent.Config().dx, camera)[1] == "BlankImage"
+    assert rollup(state(1.0), state(1.02)).level == "ok"
+    assert rollup(state(1.0, effort=-1.99), state(1.02, effort=-1.99)).code == "Saturation.AboveWarnLimit"
+    assert rollup(*[state(1.0)] * 5).code == "Stamp.AboveWarnLimit"
+    assert rollup(None).code == "Heartbeat.NoReading"
+    camera = pt.CameraComponent.Config().dx
+    blank = [Image(data=np.zeros((4, 4, 3), dtype=np.uint8), encoding="rgb8", header=Header(stamp=1.0 + i / 30))
+             for i in range(2)]
+    dx_state = pt.initial_state(camera)
+    for i, frame in enumerate(blank):
+        dx_state = pt.observe(camera, dx_state, frame, 100.0 + i / 30)
+    assert pt.diagnose(camera, dx_state, 100.0 + 1 / 30)[0].code == "Blank.AboveWarnLimit"
 
 
 def test_a_driver_that_raises_on_read_is_an_error_diagnostic_not_a_crash():
@@ -679,9 +718,13 @@ def test_a_get_request_publishes_its_port_this_step():
 
 
 def test_the_diagnostic_thresholds_are_config_not_constants():
-    servo = pt.ServoComponent(driver=StateOnlyServo(), dx=pt.ServoDiagnostics(max_temperature_c=50.0))
-    assert servo.config.dx.max_temperature_c == 50.0
-    assert math.isfinite(pt.ServoComponent.Config().dx.saturation_fraction)
+    spec = pt.ServoDiagnostics()
+    hot = dataclasses.replace(spec, temperature=dataclasses.replace(spec.temperature, max=Limits.at_most(50.0)))
+    servo = pt.ServoComponent(driver=StateOnlyServo(), dx=hot)
+    assert servo.config.dx.temperature.max == Limits.at_most(50.0)
+    servo.update()
+    saturation = servo.dx_spec().saturation  # the caps come from the settings that read back (max_effort 2.0)
+    assert saturation is not None and math.isfinite(saturation.above) and saturation.above == pytest.approx(0.98 * 2.0)
 
 
 def test_a_component_that_drops_commands_fails_the_conformance_suite():

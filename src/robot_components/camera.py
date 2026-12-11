@@ -66,16 +66,13 @@ class CameraComponent(PartComponent):
         self.state.reading = reading
         if image is not None:
             self.state.current_state, self.state.depth = image, depth
-        self._unchanged(float(image.header.stamp) if image is not None else None)
         return {"current_state": image, "depth": depth, "camera_info": info}
 
-    def dx_sources(self) -> dict[str, Any]:
-        """A camera's spec reads this step's colour `image` and `depth` (an RGBD frame split), and `unchanged_steps`."""
-        reading = self.state.reading
+    def dx_reading(self, reading: Any) -> Any:
+        """A colour camera's spec (CameraDiagnostics) reads Images: an RGBD driver's frame gives its colour Image."""
         from robot_msgs.sensor import RgbdFrame
 
-        image, depth = (reading.color, reading.depth) if isinstance(reading, RgbdFrame) else (reading, None)
-        return {"image": image, "depth": depth, "unchanged_steps": self.state.unchanged_steps}
+        return reading.color if isinstance(reading, RgbdFrame) else reading
 
 
 class RgbdCameraComponent(CameraComponent):
@@ -89,6 +86,10 @@ class RgbdCameraComponent(CameraComponent):
         dx: RgbdCameraDiagnostics = RgbdCameraDiagnostics()
 
     depth = Out("sensor/Image")
+
+    def dx_reading(self, reading: Any) -> Any:
+        """RgbdCameraDiagnostics reads the whole RgbdFrame (its colour checks through `color`, plus valid depth)."""
+        return reading
 
 
 __all__ = ["CameraComponent", "RgbdCameraComponent"]

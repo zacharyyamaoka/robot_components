@@ -83,3 +83,7 @@ and, settling where it lives:
   `tests/test_import_direction.py` (the package imports robot_msgs + like_keras only; the protocols import no
   like_keras; both checks held red on planted violations).
 - Report: `reports/part-components-2026-12-10.html`.
+
+## Amendments
+
+- **2026-12-10:** "robot_msgs + like_keras only" now also allows robot-diagnostics, which itself depends on robot_msgs alone: each part type's diagnostics spec, `observe` and `diagnose` run inside the component (Zach, Daily Note 2026-12-10: "lets have these live inside of the component"; `robot_components.diagnostics` re-exports them).

@@ -4,8 +4,8 @@
 - **State Machine -> status**: a pure `transition(...)` over robot_msgs std.MODES, fed by the core's error, the
   diagnostics and `control`;
 - **(Bool) control**: an enable input; disabled, the component never commands its driver but still reads and diagnoses;
-- **diagnostics() -> dx**: per-type specs that are plain frozen data (variables + thresholds), one pure `evaluate`,
-  run on a slow cadence (~1 Hz) from the state the component saved.
+- **diagnostics() -> dx**: per-type specs that are plain frozen data (robot_diagnostics' tasks + thresholds), `observe`
+  on every read into the component's `dx_state`, `diagnose` on a slow cadence (~1 Hz).
 
 Zach, Daily Note 2026-12-10: "I guess you can almost have like standard CameraDigaoinstics though etc so then all each
 thing needs to do is kinda define the variables for the diagnistics. and then if you want to extend it you can always do
@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import dataclasses
 import itertools
+import json
+import re
 import uuid
 
 import like_keras as lk
@@ -24,12 +26,14 @@ import numpy as np
 import pytest
 from robot_msgs.control import ServoCommand, ServoSettings, ServoState
 from robot_msgs.interaction import CommandRequest
-from robot_msgs.sensor import Image
+from robot_msgs.sensor import Image, RgbdFrame
 from robot_msgs.std import DiagnosticRecord, Header
 from robot_msgs.std.diagnostic_record import LEVELS, MODES
 
 import robot_components as pt
-from robot_components.diagnostics import Limit, Variable, dx_due, evaluate
+from robot_components.diagnostics import diagnose, dx_due, initial_state, observe
+from robot_diagnostics import Limits
+from robot_diagnostics.live import BoxChart
 from robot_components.status import transition
 
 
@@ -168,8 +172,12 @@ def test_disabled_the_component_never_commands_its_driver_but_still_reads_and_di
     assert driver.commands == [] and driver.configured == []
     assert "control is disabled" in servo.state.refusal
     assert isinstance(out.current_state, ServoState), "reads still run"
-    assert isinstance(out.diagnostics, DiagnosticRecord) and out.diagnostics.level == "ok", "diagnostics still run"
+    # WHY warn on the first read (robot_diagnostics 0.2.0): one stamp is no read rate yet, and a check that cannot judge
+    # is never ok; the next read judges it
+    assert isinstance(out.diagnostics, DiagnosticRecord), "diagnostics still run"
+    assert (out.diagnostics.level, out.diagnostics.code) == ("warn", "Rate.NoIntervals"), out.diagnostics
     assert out.status == "maintenance" and out.diagnostics.mode == "maintenance"
+    assert servo.update().diagnostics.level == "ok", "diagnostics still run, and judge, while disabled"
     assert out.current_config.max_effort == 2.0, "a refused set_config publishes what reads back"
     refused = servo.update(request=request("identify"))
     assert refused.response.status == "refused" and "control is disabled" in refused.response.text
@@ -190,101 +198,185 @@ def test_control_holds_until_it_changes():
 
 
 # ------------------------------------------------------------------------------------- diagnostics as data
+# WHY these rows changed (2026-12-10, the swap onto robot_diagnostics 0.2.0): the specs are robot_diagnostics' own
+# (robot_components.diagnostics re-exports them). Its thresholds and codes replace the placeholder's: board temperature
+# warns over 60 Cel and errors over 70 Cel (was a warn over 80 Cel), every condition is judged over a 10 s window of the
+# caller's clock, codes are `<Task>.<Finding>` (Temperature.MaxAboveErrorLimit, was OverTemperature), and a check that
+# cannot judge yet (fewer than two stamps for the read rate) warns rather than reads ok.
 
 
 @pytest.mark.parametrize("spec_type", [pt.ServoDiagnostics, pt.CameraDiagnostics, pt.RgbdCameraDiagnostics])
 def test_each_spec_is_plain_frozen_data(spec_type):
     spec = spec_type()
-    assert dataclasses.is_dataclass(spec) and isinstance(spec, pt.PartDiagnostics)
+    assert dataclasses.is_dataclass(spec) and isinstance(spec, pt.Diagnostics)
     with pytest.raises(dataclasses.FrozenInstanceError):
-        spec.stale_steps = 9
-    assert spec.variables and all(isinstance(variable, Variable) for variable in spec.variables)
-    assert spec.limits and all(isinstance(limit, Limit) for limit in spec.limits)
-    declared = {variable.name for variable in spec.variables}
-    assert {limit.variable for limit in spec.limits} <= declared
-    for field in dataclasses.fields(spec):  # data only: numbers, strings and tuples of Variable / Limit
+        spec.member = 9
+    tasks = dict(spec.tasks())
+    assert tasks and all(dataclasses.is_dataclass(task) for task in tasks.values())
+    for field in dataclasses.fields(spec):  # data only: frozen task dataclasses and plain settings
         assert not callable(getattr(spec, field.name)), field.name
 
 
-def servo_saved(**values):
-    reading = ServoState(name=("j1",), position=np.zeros(1), velocity=np.array([values.get("velocity", 0.0)]),
-                         effort=np.array([values.get("effort", 0.0)]),
-                         temperature=np.array([values.get("temperature", 30.0)]),
-                         fault=np.array([values.get("fault", 0)]), header=Header(stamp=1.0))
-    return {"reading": None if values.get("none") else reading,
-            "settings": ServoSettings(max_effort=2.0, max_velocity=3.0),
-            "unchanged_steps": values.get("unchanged_steps", 0)}
+SETTINGS = ServoSettings(max_effort=2.0, max_velocity=3.0)
 
 
-@pytest.mark.parametrize("values, code", [
-    ({}, None),
-    ({"none": True}, "NoState"),
-    ({"fault": 33}, "ServoFault.33"),
-    ({"temperature": 95.0}, "OverTemperature"),
-    ({"unchanged_steps": 3}, "StateStale"),
-    ({"effort": -1.99}, "EffortSaturated"),
-    ({"velocity": 4.0}, "OverSpeed"),
-    ({"fault": 7, "temperature": 95.0}, "ServoFault.7"),
+def servo_reading(stamp: float = 1.0, **values) -> ServoState:
+    return ServoState(name=("j1",), position=np.zeros(1), velocity=np.array([values.get("velocity", 0.0)]),
+                      effort=np.array([values.get("effort", 0.0)]),
+                      temperature=np.array([values.get("temperature", 30.0)]),
+                      fault=np.array([values.get("fault", 0)]), header=Header(stamp=stamp))
+
+
+def rollup_after(spec, readings, *, start: float = 100.0, period: float = 0.02) -> DiagnosticRecord:
+    """observe each reading at `start + i * period` on the caller's clock, then diagnose: the rollup record."""
+    dx_state = initial_state(spec)
+    now = start
+    for i, reading in enumerate(readings):
+        now = start + i * period
+        dx_state = observe(spec, dx_state, reading, now)
+    return diagnose(spec, dx_state, now, path="j1")[0]
+
+
+def servo_readings(values: dict) -> list:
+    if values.get("none"):
+        return [None]
+    if values.get("frozen"):  # the driver hands back the same sample: its stamp stops moving
+        return [servo_reading(1.0, **values) for _ in range(5)]
+    return [servo_reading(1.0 + 0.02 * i, **values) for i in range(2)]
+
+
+@pytest.mark.parametrize("values, level, code", [
+    ({}, "ok", ""),
+    ({"none": True}, "warn", "Heartbeat.NoReading"),
+    ({"fault": 33}, "error", "ServoFault.33"),
+    ({"temperature": 95.0}, "error", "Temperature.MaxAboveErrorLimit"),
+    ({"temperature": 65.0}, "warn", "Temperature.MaxAboveWarnLimit"),
+    ({"frozen": True}, "warn", "Stamp.AboveWarnLimit"),
+    ({"effort": -1.99}, "warn", "Saturation.AboveWarnLimit"),
+    ({"velocity": 4.0}, "warn", "Overspeed.AboveWarnLimit"),
+    ({"fault": 7, "temperature": 95.0}, "error", "Temperature.MaxAboveErrorLimit"),
 ])
-def test_evaluate_is_a_pure_function_of_the_spec_and_the_saved_state(values, code):
-    finding = evaluate(pt.ServoDiagnostics(), servo_saved(**values))
-    assert (finding[1] if finding else None) == code
+def test_diagnose_is_a_pure_function_of_the_spec_and_the_dx_state(values, level, code):
+    record = rollup_after(pt.ServoDiagnostics().with_settings(SETTINGS), servo_readings(values))
+    assert (record.level, record.code) == (level, code), record.message
+
+
+def test_observe_never_changes_the_dx_state_it_is_given_and_the_state_is_plain_json():
+    spec = pt.ServoDiagnostics()
+    before = observe(spec, initial_state(spec), servo_reading(1.0), 100.0)
+    frozen = json.dumps(before, sort_keys=True)
+    observe(spec, before, servo_reading(1.02, temperature=95.0), 100.02)
+    assert json.dumps(before, sort_keys=True) == frozen
+    assert json.loads(frozen) == before, "dx_state round-trips through JSON (it lives in the component's State)"
 
 
 def test_angular_values_are_shown_in_degrees():
-    level, code, message = evaluate(pt.ServoDiagnostics(), servo_saved(velocity=4.0))
-    assert code == "OverSpeed" and "deg/s" in message and "rad" not in message
-    assert "229" in message, message  # 4 rad/s = 229.2 deg/s
+    spec = pt.ServoDiagnostics().with_settings(SETTINGS)
+    dx_state = initial_state(spec)
+    for i in range(2):
+        dx_state = observe(spec, dx_state, servo_reading(1.0 + 0.02 * i, velocity=4.0), 100.0 + 0.02 * i)
+    records = {record.path: record for record in diagnose(spec, dx_state, 100.02, path="j1")}
+    message = records["j1.overspeed"].message
+    assert not re.search(r"\brad", message) and "deg/s" in message, message
+    assert "189" in message, message  # the cap: 1.1 x 3 rad/s = 3.3 rad/s = 189.1 deg/s
 
 
 def test_camera_specs():
-    blank = Image(data=np.zeros((4, 4, 3), dtype=np.uint8), encoding="rgb8", header=Header(stamp=1.0))
-    card = Image(data=np.arange(48, dtype=np.uint8).reshape(4, 4, 3), encoding="rgb8", header=Header(stamp=1.0))
+    def image(data, stamp):
+        return Image(data=data, encoding="rgb8", header=Header(stamp=stamp))
+
+    def frames(make, n=2):
+        return [make(1.0 + i / 30.0) for i in range(n)]
+
+    card = np.arange(48, dtype=np.uint8).reshape(4, 4, 3)
+    blank = np.zeros((4, 4, 3), dtype=np.uint8)
     holey = Image(data=np.array([[0.0, 0.0], [0.0, 0.5]], dtype=np.float32), encoding="32FC1", header=Header(stamp=1.0))
-    saved = {"image": card, "depth": None, "unchanged_steps": 0}
-    assert evaluate(pt.CameraDiagnostics(), saved) is None
-    assert evaluate(pt.CameraDiagnostics(), {**saved, "image": blank})[1] == "BlankImage"
-    assert evaluate(pt.CameraDiagnostics(), {**saved, "image": None})[1] == "NoFrame"
-    assert evaluate(pt.RgbdCameraDiagnostics(), saved)[1] == "NoDepth"
-    assert evaluate(pt.RgbdCameraDiagnostics(), {**saved, "depth": holey})[1] == "DepthMostlyInvalid"
-    assert evaluate(pt.RgbdCameraDiagnostics(min_valid_depth_fraction=0.2), {**saved, "depth": holey}) is None
+    full = Image(data=np.full((2, 2), 0.5, dtype=np.float32), encoding="32FC1", header=Header(stamp=1.0))
+
+    def rgbd(depth):
+        return lambda stamp: RgbdFrame(color=image(card, stamp), depth=depth, header=Header(stamp=stamp))
+
+    camera, rgbd_spec = pt.CameraDiagnostics(), pt.RgbdCameraDiagnostics()
+    assert rollup_after(camera, frames(lambda t: image(card, t)), period=1 / 30).level == "ok"
+    assert rollup_after(camera, frames(lambda t: image(blank, t)), period=1 / 30).code == "Blank.AboveWarnLimit"
+    assert rollup_after(camera, [None]).code == "Heartbeat.NoReading"
+    assert rollup_after(rgbd_spec, frames(rgbd(full)), period=1 / 30).level == "ok"
+    assert rollup_after(rgbd_spec, frames(rgbd(holey)), period=1 / 30).code == "DepthValid.MeanBelowWarnLimit"
+    lenient = dataclasses.replace(rgbd_spec, depth_valid=dataclasses.replace(rgbd_spec.depth_valid,
+                                                                             mean=Limits(warn_low=20.0)))
+    assert rollup_after(lenient, frames(rgbd(holey)), period=1 / 30).level == "ok"
 
 
 @dataclasses.dataclass(frozen=True)
 class ColdRoomServoDiagnostics(pt.ServoDiagnostics):
-    """A part extends its type's spec: one more threshold, one more limit, the rest inherited."""
+    """A part extends its type's spec: one more task, the rest inherited."""
 
-    min_temperature_c: float = 5.0
-    limits: tuple[Limit, ...] = (*pt.ServoDiagnostics().limits,
-                                 Limit("temperature", "UnderTemperature", below="min_temperature_c",
-                                       message="{value} is under {limit}"))
+    cold: BoxChart | None = BoxChart(source="temperature", unit="Cel", headline="min", min=Limits(warn_low=5.0),
+                                     limits_from="his", title="cold board")
 
 
 def test_a_part_extends_its_types_spec():
-    assert evaluate(ColdRoomServoDiagnostics(), servo_saved(temperature=2.0))[1] == "UnderTemperature"
-    assert evaluate(ColdRoomServoDiagnostics(), servo_saved(temperature=95.0))[1] == "OverTemperature"
+    assert rollup_after(ColdRoomServoDiagnostics(), servo_readings({"temperature": 2.0})).code == "Cold.MinBelowWarnLimit"
+    assert rollup_after(ColdRoomServoDiagnostics(),
+                        servo_readings({"temperature": 95.0})).code == "Temperature.MaxAboveErrorLimit"
     driver = RecordingServo()
     driver.next["temperature"] = 2.0
     servo = pt.ServoComponent(driver=driver, dx=ColdRoomServoDiagnostics())
-    assert servo.update().diagnostics.code == "UnderTemperature"
-    replaced = dataclasses.replace(pt.ServoDiagnostics(), max_temperature_c=25.0)
-    assert evaluate(replaced, servo_saved())[1] == "OverTemperature", "dataclasses.replace tunes a threshold"
+    servo.update()
+    assert servo.update().diagnostics.code == "Cold.MinBelowWarnLimit"
+    spec = pt.ServoDiagnostics()
+    replaced = dataclasses.replace(spec, temperature=dataclasses.replace(spec.temperature, max=Limits.at_most(25.0)))
+    assert rollup_after(replaced, servo_readings({})).code == "Temperature.MaxAboveErrorLimit", \
+        "dataclasses.replace tunes a threshold"
 
 
-def test_a_spec_naming_an_undeclared_variable_or_threshold_is_refused_when_built():
-    with pytest.raises(ValueError, match="no_such_variable"):
-        pt.ServoDiagnostics(limits=(Limit("no_such_variable", "Nope", above=1.0),))
-    with pytest.raises(ValueError, match="no_such_threshold"):
-        pt.ServoDiagnostics(limits=(Limit("temperature", "Nope", above="no_such_threshold"),))
+def test_a_task_with_an_impossible_window_is_refused_when_built():
+    with pytest.raises(ValueError, match="window_s"):
+        BoxChart(source="temperature", window_s=0.0)
 
 
 def test_the_component_carries_its_spec_in_config():
-    servo = pt.ServoComponent(driver=RecordingServo(), dx=pt.ServoDiagnostics(max_temperature_c=50.0))
-    assert servo.config.dx.max_temperature_c == 50.0
+    spec = pt.ServoDiagnostics()
+    hot = dataclasses.replace(spec, temperature=dataclasses.replace(spec.temperature, max=Limits.at_most(50.0)))
+    servo = pt.ServoComponent(driver=RecordingServo(), dx=hot)
+    assert servo.config.dx.temperature.max == Limits.at_most(50.0)
     servo.driver.next["temperature"] = 60.0
-    assert servo.update().diagnostics.code == "OverTemperature"
+    assert servo.update().diagnostics.code == "Temperature.MaxAboveErrorLimit"
     assert isinstance(pt.RgbdCameraComponent.Config().dx, pt.RgbdCameraDiagnostics)
     assert type(pt.CameraComponent.Config().dx) is pt.CameraDiagnostics
+
+
+class ClockedServo(pt.ServoComponent):
+    """A ServoComponent whose diagnostics clock the test holds (eager update() has none; the component uses wall time)."""
+
+    def dx_clock(self) -> float:
+        return self.__dict__["clock"]
+
+
+def test_the_component_keeps_dx_state_in_its_state_and_observes_every_read():
+    driver = RecordingServo()
+    servo = ClockedServo(driver=driver)
+    servo.__dict__["clock"] = 100.0
+    for step in range(5):
+        servo.__dict__["clock"] = 100.0 + 0.02 * step
+        servo.update()
+    assert servo.state.dx_state["readings"] == 5 and servo.state.dx_state["t"] == pytest.approx(100.08)
+    assert json.loads(json.dumps(servo.state.dx_state)) == servo.state.dx_state
+
+
+def test_conditions_are_judged_over_a_10_s_window():
+    """A hot board that cooled stays an error until the reading leaves the window (10 s), then the part reads ok."""
+    driver = RecordingServo()
+    servo = ClockedServo(driver=driver)
+    servo.__dict__["clock"] = 100.0
+    driver.next["temperature"] = 95.0
+    servo.update()
+    driver.next["temperature"] = 30.0
+    for clock, level in [(100.02, "error"), (102.0, "error"), (109.0, "error"), (111.0, "ok"), (111.02, "ok")]:
+        servo.__dict__["clock"] = clock
+        record = servo.update().diagnostics
+        assert record.level == level, (clock, record.code, record.message)
+    assert record.code == ""
 
 
 # ------------------------------------------------------------------------------------- the slow cadence

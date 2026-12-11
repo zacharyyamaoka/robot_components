@@ -8,8 +8,9 @@
     out.current_state, out.current_config, out.diagnostics
 
 `set_state` is latest (the newest command is applied every step, as a bus stream is); `set_config` and `request` are
-applied once. The diagnostics come from the driver's state alone: `ServoDiagnostics` (pure data) evaluated by
-`robot_components.diagnostics.evaluate`, which a script can call too.
+applied once. The diagnostics come from the driver's state alone: robot_diagnostics' `ServoDiagnostics` (pure data),
+its effort and velocity caps filled from the settings that read back (`with_settings`); a script calls the same
+`observe` / `diagnose`.
 """
 
 from __future__ import annotations
@@ -49,8 +50,18 @@ class ServoComponent(PartComponent):
         self.state.reading = reading
         if reading is not None:
             self.state.current_state = reading
-        self._unchanged(float(reading.header.stamp) if reading is not None else None)
         return {"current_state": reading}
+
+    def dx_spec(self) -> ServoDiagnostics:
+        """Config.dx with its saturation and over-speed caps from the settings as they last read back. WHY cached on
+        both objects' identity: robot_diagnostics compiles a spec once per object, so a new spec every read would
+        recompile it every read."""
+        spec, settings = self.config.dx, self.state.current_config
+        cached = self.__dict__.get("_dx_spec")
+        if cached is None or cached[0] is not spec or cached[1] is not settings:
+            cached = (spec, settings, spec.with_settings(settings) if settings is not None else spec)
+            self.__dict__["_dx_spec"] = cached
+        return cached[2]
 
 
 __all__ = ["ServoComponent"]

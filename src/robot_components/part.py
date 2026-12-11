@@ -10,8 +10,9 @@
 What a part adds to RobotComponent (robot.py), and nothing else: the driver (`driver=`), checked at activate against
 its `typing.Protocol` (`robot_components.driver_protocols`), and RobotComponent's hooks bound to that Protocol's calls
 (read_config -> settings, apply_config -> configure, read_status -> status, run_utility -> run, the step -> read).
-An actuator's subclass adds `set_state`. Its diagnostics are its Config's `dx` spec (robot_components.diagnostics:
-pure data, e.g. ServoDiagnostics), evaluated by one pure function against the state the step saved.
+An actuator's subclass adds `set_state`. Its diagnostics are its Config's `dx` spec (robot_diagnostics' pure data, e.g.
+ServoDiagnostics): every read is folded into `state.dx_state` by `observe`, and on the dx tick `diagnose` judges it
+and the rollup is published (robot_diagnostics PEP 0002's standard wiring).
 
 Zach, 2026-12-10: "I am concerned about providing back doors though.. so I think you can then basically like always
 hand wire it if you want to. but if you are just within the standard protocl than your good." So the driver is
@@ -26,21 +27,21 @@ from typing import Any
 
 from like_keras.component import Component, path
 
-from robot_components.diagnostics import Finding, PartDiagnostics, evaluate
-from robot_components.robot import RobotComponent
+from robot_components import diagnostics as dx
+from robot_components.robot import Finding, RobotComponent
 from robot_components.driver_protocols import PartDriver, missing_calls
 
 
 class PartComponent(RobotComponent):
     """A RobotComponent whose state comes from a driver. A subclass names its `protocol`, types its ports, and writes
-    `act` (apply a `set_state`), `observe` (one read -> its outputs) and `dx_sources` (what its spec reads); its
-    Config's `dx` is the type's diagnostics spec."""
+    `act` (apply a `set_state`) and `observe` (one read -> its outputs); its Config's `dx` is the type's diagnostics
+    spec, and `dx_reading` / `dx_spec` say what the spec reads and which spec judges it."""
 
     protocol: type = PartDriver
 
     @dataclasses.dataclass(frozen=True)
     class Config(RobotComponent.Config):
-        dx: PartDiagnostics = PartDiagnostics()  # the part type's diagnostics spec (a subclass names its own)
+        dx: dx.Diagnostics = dx.Diagnostics()  # the part type's diagnostics spec (a subclass names its own)
 
     @dataclasses.dataclass
     class State(RobotComponent.State):
@@ -85,15 +86,26 @@ class PartComponent(RobotComponent):
             self._refuse("set_state")  # WHY: disabled never commands the driver; the refusal says why
         reading, read_error = self._call("read", self.driver.read, refusal=False)
         values = self.observe(reading, inputs, publish, changed=changed)
+        # WHY every read, a failed one too (None): observe is the cheap aggregation; a read that returned nothing ages
+        # the heartbeat, so a part that stops answering is diagnosed from its own dx_state.
+        spec = self.dx_spec()
+        self.state.dx_state = dx.observe(spec, self.state.dx_state or dx.initial_state(spec),
+                                         self.dx_reading(reading), self.dx_clock())
         return values, None, read_error
 
-    def diagnose_now(self) -> Finding | None:
-        return evaluate(self.config.dx, self.dx_sources())
+    def diagnose_now(self, now: float) -> Any:
+        spec = self.dx_spec()
+        records = dx.diagnose(spec, self.state.dx_state or dx.initial_state(spec), now, path=self.diagnostic_path(),
+                              expected_period_s=self._expected_period(), uptime_s=self._uptime())
+        return records[0]  # the rollup; its code names the worst task's cause
 
-    def dx_sources(self) -> dict[str, Any]:
-        """What the spec's variables read, from the state the step saved (a servo: reading, settings, unchanged_steps)."""
-        return {"reading": self.state.reading, "settings": self.state.current_config,
-                "unchanged_steps": self.state.unchanged_steps}
+    def dx_spec(self) -> dx.Diagnostics:
+        """The spec that judges this part: its Config's `dx` (a servo fills in its caps from its settings)."""
+        return self.config.dx
+
+    def dx_reading(self, reading: Any) -> Any:
+        """What the spec reads from one read: the reading itself (a colour camera: the colour Image of an RGBD frame)."""
+        return reading
 
     # ------------------------------------------------------------------------------------------ per part type
 
@@ -101,8 +113,8 @@ class PartComponent(RobotComponent):
         """Apply this step's `set_state` (an actuator overrides it); a sensor has none."""
 
     def observe(self, reading: Any, inputs: dict[str, Any], publish: set[str], *, changed: bool) -> dict[str, Any]:
-        """One read -> the type's outputs ({port: value}, `current_state` among them); saves what `dx_sources` reads.
-        Cheap: the diagnostics evaluate on their own cadence."""
+        """One read -> the type's outputs ({port: value}, `current_state` among them). Cheap: the diagnostics fold the
+        reading in after it and judge on their own cadence."""
         raise NotImplementedError(f"{type(self).__name__}.observe")
 
     def __repr__(self) -> str:

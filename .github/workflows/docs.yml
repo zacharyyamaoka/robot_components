@@ -23,6 +23,7 @@ env:
     robot-msgs@git+https://github.com/zacharyyamaoka/robot_msgs@main
     like-keras@git+https://github.com/zacharyyamaoka/like_keras@main
     robot-models-lib@git+https://github.com/zacharyyamaoka/robot_models@main
+    robot-diagnostics@git+https://github.com/zacharyyamaoka/robot_diagnostics@main
 jobs:
   docs:
     runs-on: ubuntu-24.04
