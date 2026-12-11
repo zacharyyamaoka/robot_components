@@ -7,7 +7,7 @@ role = "library"
 # domain-free component runtime (Zach, 2026-12-10: "like keras should not depend on robot_msgs").
 layer = "comms"
 one_line = "The robotics domain's like_keras components: RobotComponent with the standard robot ports, PartComponent, servo/camera components"
-summary = "`RobotComponent(lk.Component)` is the base of every component of the robotic system, hardware or software, with one set of standard ports (in: `set_config`, `request`; out: `current_state`, `current_config`, `diagnostics`, `status`, `response`; lk's `health` follows `diagnostics`). `PartComponent` holds a driver reached only through its `typing.Protocol`; `ServoComponent`, `CameraComponent` and `RgbdCameraComponent` are the part types. The driver protocols import only the standard library and robot_msgs, so a driver never imports like_keras."
+summary = "`RobotComponent(lk.Component)` is the base of every component of the robotic system, hardware or software, with one set of standard ports (in: `set_config`, `request`; out: `current_state`, `current_config`, `diagnostics`, `status`, `response`, `log`, `metrics`; `diagnostics` is its health, since like_keras declares no port of its own, A75). `PartComponent` holds a driver reached only through its `typing.Protocol`; `ServoComponent`, `CameraComponent` and `RgbdCameraComponent` are the part types. The driver protocols import only the standard library and robot_msgs, so a driver never imports like_keras."
 use_when = "Putting a servo or camera driver (or a planner, controller or skill) on like_keras ports with the standard robot ports and diagnostics."
 
 [links]
@@ -53,6 +53,32 @@ symbols = ["robot_components.driver_protocols.ServoDriver.configure"]
 [[produces]]
 type = "robot_msgs.sensor.CameraSettings"
 symbols = ["robot_components.driver_protocols.CameraDriver.configure"]
+
+# The attached HardwareInterface backend (src/robot_components/hardware_interface.py; like_keras's until A75): a pipe
+# to an always-on core.
+[[consumes]]
+type = "robot_msgs.control.HardwareInterface"
+symbols = ["robot_components.hardware_interface.serve_hardware_interface"]
+
+[[consumes]]
+type = "robot_msgs.control.JointTable"
+symbols = ["robot_components.hardware_interface.AttachedBackend"]
+
+[[consumes]]
+type = "robot_msgs.control.ServoCommand"
+symbols = ["robot_components.hardware_interface.AttachedBackend.write"]
+
+[[produces]]
+type = "robot_msgs.control.HardwareInterface"
+symbols = ["robot_components.hardware_interface.attached_hardware_interface"]
+
+[[produces]]
+type = "robot_msgs.control.JointTable"
+symbols = ["robot_components.hardware_interface.identity_table"]
+
+[[produces]]
+type = "robot_msgs.control.ServoState"
+symbols = ["robot_components.hardware_interface.AttachedBackend.read"]
 
 # Where its black boxes sit in a robot. The base classes sit at the interface (the seam where a driver becomes a
 # component); each part type's component sits beside the part type it carries.

@@ -73,7 +73,6 @@ from like_keras.component import Component, In, Out, path
 
 from robot_components.diagnostics import dx_due
 from robot_components.reporting import SEVERITY, log_message, metrics_message, runtime_condition
-from robot_components.status import transition
 
 if TYPE_CHECKING:
     import logging
@@ -339,6 +338,10 @@ class RobotComponent(Component):
 
     def _status(self, publish: set[str], *, error: BaseException | None, level: str) -> str | None:
         """The State Machine box's shell: feed `transition` and publish its status when it changed or was asked for."""
+        # WHY imported here (like_keras A75): the status machine needs python-statemachine, and importing this package
+        # must not (the hardware tree, robot_components.hardware, is used where it is not installed)
+        from robot_components.status import transition
+
         driver_status, raised = self._call("status", self.read_status, refusal=False)
         status = transition(self.state.status, error=error is not None, diagnostics_level=level,
                             control_enabled=self.state.control_enabled,
