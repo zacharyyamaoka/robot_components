@@ -1,0 +1,105 @@
+# robot-components
+
+<!-- WHY this README is light (Zach, 2026-12-10): it is the repo's map of content — what it is, how to start, where
+everything else lives. Its links go to the published docs pages, so they work on GitHub and on the docs home
+alike. The depth lives in docs/ (single source of truth); the docs home includes the marked sections
+below verbatim (pymdownx.snippets), so they are written once. Headings are the package standard: keep them. -->
+
+<!-- --8<-- [start:overview] -->
+**A robot part driver in -> a like_keras component on the standard robot ports out**
+
+The robotic system's like_keras components: RobotComponent, the base of every robot component (hardware or software) with one set of standard ports, PartComponent (a driver inside, reached only through its Protocol), and the Servo, Camera and RGBD camera components. Driver protocols are plain Python (stdlib + robot_msgs), so a driver never imports like_keras.
+
+📖 **[Docs](https://robot-components.zacharyyamaoka.com/)** · [Gallery](https://robot-components.zacharyyamaoka.com/gallery/) · [Contract](https://robot-components.zacharyyamaoka.com/explanation/contract/) · [Decisions](https://robot-components.zacharyyamaoka.com/peps/)
+<!-- --8<-- [end:overview] -->
+
+## Install
+
+<!-- --8<-- [start:install] -->
+```bash
+pip install "robot-components @ git+https://github.com/zacharyyamaoka/robot_components"
+pip install robot-models-lib   # only for the quick start's reference driver (IdealServo)
+```
+<!-- --8<-- [end:install] -->
+
+## Quick start
+
+<!-- --8<-- [start:quickstart] -->
+```python
+import numpy as np
+from robot_msgs.control import ServoCommand
+from robot_models.interfaces import IdealServo   # any driver with the ServoDriver calls
+
+from robot_components import ServoComponent
+
+servo = ServoComponent(driver=IdealServo("hinge"))
+
+command = ServoCommand(name=("hinge",), position=np.array([0.05]))
+out = servo.update(set_state=command)
+
+print(out.current_state.position, out.status, out.diagnostics.level)
+```
+<!-- --8<-- [end:quickstart] -->
+
+## Scope
+
+<!-- --8<-- [start:scope] -->
+**In scope:**
+
+- `RobotComponent(lk.Component)`: the base of every component of the robotic system, hardware or software, with one
+  set of standard ports (in: `set_config`, `request`; out: `current_state`, `current_config`, `diagnostics`,
+  `status`, `response`; `health` follows `diagnostics`).
+- `PartComponent`: a driver inside, reached only through its `typing.Protocol` (`robot_components.driver_protocols`,
+  stdlib + robot_msgs only, so drivers never import like_keras). `ServoComponent`, `CameraComponent`,
+  `RgbdCameraComponent` on it, with their diagnostic rules (`servo_finding`, `camera_finding`) as pure functions.
+
+**Out of scope, and where to look instead:**
+
+- The component runtime itself (ports, systems, deployments): [like_keras](https://github.com/zacharyyamaoka/like_keras), domain-free.
+- The part types' models, outsides and reference drivers: [robot_models](https://github.com/zacharyyamaoka/robot_models).
+- Vendor drivers: driver_moteus, driver_realsense, driver_obsbot (each conforms to a protocol here without importing it).
+<!-- --8<-- [end:scope] -->
+
+## Docs
+
+<!-- --8<-- [start:docs-map] -->
+| | |
+|---|---|
+| [Tutorial](https://robot-components.zacharyyamaoka.com/tutorial/) | learn it by doing, simple → complex (the gallery, in order) |
+| [How-to](https://robot-components.zacharyyamaoka.com/how-to/) | recipes for one goal each |
+| [Reference](https://robot-components.zacharyyamaoka.com/reference/) | the API, generated from the code |
+| [Explanation](https://robot-components.zacharyyamaoka.com/explanation/) | why: the [contract](https://robot-components.zacharyyamaoka.com/explanation/contract/), the [decisions](https://robot-components.zacharyyamaoka.com/peps/) |
+<!-- --8<-- [end:docs-map] -->
+
+## Decisions
+
+One record per real decision, in [`docs/peps/`](docs/peps/) (newest first; all of them on the
+[docs site](https://robot-components.zacharyyamaoka.com/peps/)).
+
+<!-- package-graph:decisions — generated from docs/peps frontmatter by tools/package_graph.py -->
+- [0002 · Robot components live in robot_components: RobotComponent(lk.Component) carries the standard robot ports, drivers are plain-Python Protocols](docs/peps/0002-robot-components.md) — accepted, 2026-12-10
+- [0001 · robot-components follows the package standard (package_template)](docs/peps/0001-adopt-the-package-standard.md) — accepted, 2026-12-10
+<!-- /package-graph:decisions -->
+
+## Built on
+
+<!-- --8<-- [start:built-on] -->
+<!-- package-graph:built-on — generated from package.toml by tools/package_graph.py; edit package.toml -->
+| Part | Kind | Used for |
+|---|---|---|
+| [robot-msgs](https://github.com/zacharyyamaoka/robot_msgs) | ours | the robot ports' message types (ServoState, Image, DiagnosticRecord, CommandRequest) |
+| [like_keras](https://github.com/zacharyyamaoka/like_keras) | ours | the component runtime: ports, steps, deployments |
+<!-- /package-graph:built-on -->
+<!-- --8<-- [end:built-on] -->
+
+## Used by
+
+<!-- --8<-- [start:used-by] -->
+<!-- package-graph:used-by — generated from the other packages' built_on by tools/package_graph.py; never hand-edit -->
+_No package under the scanned roots lists this one in its `built_on` yet._
+<!-- /package-graph:used-by -->
+<!-- --8<-- [end:used-by] -->
+
+## License
+
+MIT

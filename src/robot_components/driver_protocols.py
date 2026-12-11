@@ -1,0 +1,113 @@
+"""What a part component needs from a driver: one `typing.Protocol` per part type, plain Python.
+
+    from robot_components.driver_protocols import ServoDriver, CameraDriver, missing_calls
+
+    isinstance(MoteusServoPart(...), ServoDriver)        # True: a driver conforms by having the calls, never by import
+    missing_calls(my_driver, ServoDriver)                # () when it conforms, else the names it lacks
+
+A driver is ordinary Python: it knows nothing about components, ports or like_keras. A part component
+(`robot_components.PartComponent`) holds one driver and reaches it ONLY through the calls named here.
+
+Zach, 2026-12-10: "the CameraDriver is just normal pstd library python you don't know abytnign about the compnetns";
+"I am concerned about providing back doors though.. so I think you can then basically like always hand wire it if you
+want to. but if you are just within the standard protocl than your good."
+
+So:
+- **The protocol is the part outside (PEP 0005) minus `diagnostics()`**: the component computes diagnostics from the
+  driver's state. Every other call a component makes is here, `status()`, `utilities()` and `run()` included.
+  WHY no optional calls (the like_keras version used `getattr(driver, "run", None)`): an optional call read through
+  `getattr` is a back door, a component that behaves differently depending on what a driver happens to have. A driver
+  without a utility returns `()` from `utilities()`; a component that needs more than this protocol is a component
+  you write yourself (hand wiring), not a hidden lookup in this one.
+- **Stdlib + robot_msgs only.** This module imports no like_keras and no numpy, so a
+  driver package can name these protocols (in its tests, its types) without pulling in the component layer.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
+
+if TYPE_CHECKING:  # annotations only: the protocols are checked by their call names
+    from robot_msgs.control import ServoCommand, ServoSettings, ServoState
+    from robot_msgs.sensor import CameraInfo, CameraSettings, Image, RgbdFrame
+
+
+@runtime_checkable
+class PartDriver(Protocol):
+    """The calls every part type's driver answers (robot_models' part outside, PEP 0005, minus `diagnostics()` and
+    `close()`).
+
+    - `name`: the part's name (a servo's joint, a camera's frame);
+    - `status()`: robot_msgs `std.MODES` (initialization, operational, maintenance, software_update, offline);
+    - `settings()` / `configure(changes)`: the type's settings as they read back; a refusal raises ValueError/TypeError;
+    - `utilities()` / `run(name, dry_run=...)`: the part's named utilities (robot_models `Utility` / `UtilityResult`);
+      an unknown name raises KeyError.
+    """
+
+    name: str
+
+    def status(self) -> str: ...
+
+    def settings(self) -> Any: ...
+
+    def configure(self, changes: Any) -> Any: ...
+
+    def utilities(self) -> tuple[Any, ...]: ...
+
+    def run(self, name: str, *, dry_run: bool = False) -> Any: ...
+
+
+@runtime_checkable
+class ServoDriver(PartDriver, Protocol):
+    """A servo's driver: `read()` -> ServoState naming `(name,)`, `command(ServoCommand)` naming the same joint."""
+
+    def read(self) -> ServoState: ...
+
+    def command(self, command: ServoCommand) -> None: ...
+
+    def settings(self) -> ServoSettings: ...
+
+    def configure(self, changes: ServoSettings) -> ServoSettings: ...
+
+
+@runtime_checkable
+class CameraDriver(PartDriver, Protocol):
+    """A camera's driver: `kind` ("rgb" | "rgbd" | "hyperspectral"), `read()` -> Image (rgb) or RgbdFrame (rgbd), and
+    `camera_info()` -> the optics."""
+
+    kind: str
+
+    def read(self) -> Image | RgbdFrame: ...
+
+    def camera_info(self) -> CameraInfo: ...
+
+    def settings(self) -> CameraSettings: ...
+
+    def configure(self, changes: CameraSettings) -> CameraSettings: ...
+
+
+PART_DRIVER_CALLS = ("status", "settings", "configure", "utilities", "run")
+DRIVER_CALLS: dict[type, tuple[str, ...]] = {
+    PartDriver: PART_DRIVER_CALLS,
+    ServoDriver: ("read", "command", *PART_DRIVER_CALLS),
+    CameraDriver: ("read", "camera_info", *PART_DRIVER_CALLS),
+}
+"""Each protocol's calls, in the order a refusal names them."""
+
+DRIVER_ATTRIBUTES: dict[type, dict[str, type]] = {PartDriver: {"name": str}, ServoDriver: {"name": str},
+                                                  CameraDriver: {"name": str, "kind": str}}
+"""Each protocol's data attributes and their types."""
+
+
+def missing_calls(driver: Any, protocol: type) -> tuple[str, ...]:
+    """The calls and attributes of `protocol` that `driver` lacks (or has with the wrong type); () when it conforms.
+
+    WHY not only `isinstance(driver, protocol)`: a runtime_checkable Protocol says yes or no; a refusal must name what
+    is missing, so the fix is one line."""
+    missing = [call for call in DRIVER_CALLS[protocol] if not callable(getattr(driver, call, None))]
+    missing += [name for name, kind in DRIVER_ATTRIBUTES[protocol].items()
+                if not isinstance(getattr(driver, name, None), kind)]
+    return tuple(missing)
+
+
+__all__ = ["DRIVER_ATTRIBUTES", "DRIVER_CALLS", "CameraDriver", "PartDriver", "ServoDriver", "missing_calls"]

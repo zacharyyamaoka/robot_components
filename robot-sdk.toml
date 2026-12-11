@@ -1,0 +1,87 @@
+# robot-sdk declaration: the shared types this package's public API takes (consumes) and gives (produces), and its
+# black boxes. Checked against the code by robot_sdk's `python -m tools.sdk_graph check`
+# (docs/graph-schema.md in github.com/zacharyyamaoka/robot_sdk).
+schema = "robot-sdk-declaration/1"
+role = "library"
+# WHY comms, like like_keras: these are like_keras components; robot_components is where the robot domain meets the
+# domain-free component runtime (Zach, 2026-12-10: "like keras should not depend on robot_msgs").
+layer = "comms"
+one_line = "The robotics domain's like_keras components: RobotComponent with the standard robot ports, PartComponent, servo/camera components"
+summary = "`RobotComponent(lk.Component)` is the base of every component of the robotic system, hardware or software, with one set of standard ports (in: `set_config`, `request`; out: `current_state`, `current_config`, `diagnostics`, `status`, `response`; lk's `health` follows `diagnostics`). `PartComponent` holds a driver reached only through its `typing.Protocol`; `ServoComponent`, `CameraComponent` and `RgbdCameraComponent` are the part types. The driver protocols import only the standard library and robot_msgs, so a driver never imports like_keras."
+use_when = "Putting a servo or camera driver (or a planner, controller or skill) on like_keras ports with the standard robot ports and diagnostics."
+
+[links]
+github = "https://github.com/zacharyyamaoka/robot_components"
+pypi = "https://pypi.org/project/robot-components/"
+site = "https://robot-components.zacharyyamaoka.com/"
+
+# WHY only the driver protocols and the diagnostic rules here: a component's port types are like_keras `In`/`Out`
+# declarations, not signatures, so the lint cannot see them; the public signatures that name robot_msgs types are the
+# protocols (what a component takes from a driver) and the pure rules. Ports: robot_components.STANDARD_OUTPUTS.
+[[consumes]]
+type = "robot_msgs.control.ServoState"
+symbols = ["robot_components.driver_protocols.ServoDriver.read"]
+
+[[consumes]]
+type = "robot_msgs.control.ServoSettings"
+symbols = ["robot_components.driver_protocols.ServoDriver.configure"]
+
+[[consumes]]
+type = "robot_msgs.sensor.CameraInfo"
+symbols = ["robot_components.driver_protocols.CameraDriver.camera_info"]
+
+[[consumes]]
+type = "robot_msgs.sensor.CameraSettings"
+symbols = ["robot_components.driver_protocols.CameraDriver.configure"]
+
+[[consumes]]
+type = "robot_msgs.sensor.RgbdFrame"
+symbols = ["robot_components.driver_protocols.CameraDriver.read"]
+
+[[consumes]]
+type = "robot_msgs.sensor.Image"
+symbols = ["robot_components.camera.camera_finding"]
+
+[[produces]]
+type = "robot_msgs.control.ServoCommand"
+symbols = ["robot_components.driver_protocols.ServoDriver.command"]
+
+[[produces]]
+type = "robot_msgs.control.ServoSettings"
+symbols = ["robot_components.driver_protocols.ServoDriver.configure"]
+
+[[produces]]
+type = "robot_msgs.sensor.CameraSettings"
+symbols = ["robot_components.driver_protocols.CameraDriver.configure"]
+
+# Where its black boxes sit in a robot. The base classes sit at the interface (the seam where a driver becomes a
+# component); each part type's component sits beside the part type it carries.
+[[boxes]]
+place = "interface"
+name = "Robot component (the standard robot ports, hardware or software)"
+symbol = "robot_components.RobotComponent"
+kind = "component"
+
+[[boxes]]
+place = "interface"
+name = "Part component (a driver inside, reached only through its Protocol)"
+symbol = "robot_components.PartComponent"
+kind = "component"
+
+[[boxes]]
+place = "actuators"
+name = "Servo component (any ServoDriver on the standard ports)"
+symbol = "robot_components.ServoComponent"
+kind = "component"
+
+[[boxes]]
+place = "sensors"
+name = "Camera component (any CameraDriver, colour)"
+symbol = "robot_components.CameraComponent"
+kind = "component"
+
+[[boxes]]
+place = "sensors"
+name = "RGBD camera component (colour + a depth port)"
+symbol = "robot_components.RgbdCameraComponent"
+kind = "component"

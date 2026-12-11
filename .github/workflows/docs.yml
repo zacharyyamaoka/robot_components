@@ -1,0 +1,50 @@
+# Tests, the package-graph check, then the docs site to https://robot-components.zacharyyamaoka.com/ (Cloudflare, behind
+# Access). A red test still deploys (the site shows the code as it is); a broken docs build (--strict: dead links,
+# missing snippets) does not.
+# WHY Cloudflare, not GitHub Pages (Zach, 2026-11-25): the repo is private, and GitHub Free cannot publish Pages from a
+# private repo; a public page could leak commit messages. tools/deploy-site refuses a host no Access app covers and takes
+# the Worker down if the page answers without a sign-in. Needs repo secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
+name: docs
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: docs
+  cancel-in-progress: true
+env:
+  # WHY git sources here: pyproject's [tool.uv.sources] are this machine's checkouts (/home/bam/...); CI has none.
+  SOURCES: >-
+    --no-sources
+    --with robot-msgs@git+https://github.com/zacharyyamaoka/robot_msgs@main
+    --with like-keras@git+https://github.com/zacharyyamaoka/like_keras@main
+jobs:
+  docs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - name: Package graph
+        run: python3 tools/package_graph.py --check
+      - name: Tests
+        run: >-
+          uv run --project . --group dev $SOURCES
+          --with robot-models-lib@git+https://github.com/zacharyyamaoka/robot_models@main
+          pytest -q tests || echo "pytest exited $?"
+      - name: Docs
+        run: uv run --project . --group docs $SOURCES mkdocs build --strict
+      - name: Deploy (Cloudflare, behind Access)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning::CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID are not set; built, not deployed."
+            exit 0
+          fi
+          tools/deploy-site
