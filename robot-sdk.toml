@@ -6,9 +6,9 @@ role = "library"
 # WHY comms, like like_keras: these are like_keras components; robot_components is where the robot domain meets the
 # domain-free component runtime (Zach, 2026-12-10: "like keras should not depend on robot_msgs").
 layer = "comms"
-one_line = "The robotics domain's like_keras components: RobotComponent with the standard robot ports, PartComponent, servo/camera components"
-summary = "`RobotComponent(lk.Component)` is the base of every component of the robotic system, hardware or software, with one set of standard ports (in: `set_config`, `request`; out: `current_state`, `current_config`, `diagnostics`, `status`, `response`, `log`, `metrics`; `diagnostics` is its health, since like_keras declares no port of its own, A75). `PartComponent` holds a driver reached only through its `typing.Protocol`; `ServoComponent`, `CameraComponent` and `RgbdCameraComponent` are the part types. The driver protocols import only the standard library and robot_msgs, so a driver never imports like_keras."
-use_when = "Putting a servo or camera driver (or a planner, controller or skill) on like_keras ports with the standard robot ports and diagnostics."
+one_line = "The robotics domain's like_keras components: RobotComponent with the standard robot ports, PartComponent, servo/conveyor/camera components"
+summary = "`RobotComponent(lk.Component)` is the base of every component of the robotic system, hardware or software, with one set of standard ports (in: `set_config`, `request`; out: `current_state`, `current_config`, `diagnostics`, `status`, `response`, `log`, `metrics`; `diagnostics` is its health, since like_keras declares no port of its own, A75). `PartComponent` holds a driver reached only through its `typing.Protocol`; `ServoComponent`, `ConveyorComponent`, `CameraComponent`, `RgbdCameraComponent` and `HyperspectralCameraComponent` are the part types. The driver protocols import only the standard library and robot_msgs, so a driver never imports like_keras."
+use_when = "Putting a servo, conveyor or camera driver (or a planner, controller or skill) on like_keras ports with the standard robot ports and diagnostics."
 
 [links]
 github = "https://github.com/zacharyyamaoka/robot_components"
@@ -42,9 +42,13 @@ symbols = ["robot_components.driver_protocols.CameraDriver.read"]
 type = "robot_msgs.sensor.Image"
 symbols = ["robot_components.camera.camera_finding"]
 
+[[consumes]]
+type = "robot_msgs.sensor.JointState"
+symbols = ["robot_components.driver_protocols.ConveyorDriver.read"]
+
 [[produces]]
 type = "robot_msgs.control.ServoCommand"
-symbols = ["robot_components.driver_protocols.ServoDriver.command"]
+symbols = ["robot_components.driver_protocols.ServoDriver.command", "robot_components.driver_protocols.ConveyorDriver.command"]
 
 [[produces]]
 type = "robot_msgs.control.ServoSettings"
@@ -110,4 +114,16 @@ kind = "component"
 place = "sensors"
 name = "RGBD camera component (colour + a depth port)"
 symbol = "robot_components.RgbdCameraComponent"
+kind = "component"
+
+[[boxes]]
+place = "actuators"
+name = "Conveyor component (any ConveyorDriver on the standard ports, a belt speed on set_state)"
+symbol = "robot_components.ConveyorComponent"
+kind = "component"
+
+[[boxes]]
+place = "sensors"
+name = "Hyperspectral camera component (a spectral cube on current_state)"
+symbol = "robot_components.HyperspectralCameraComponent"
 kind = "component"

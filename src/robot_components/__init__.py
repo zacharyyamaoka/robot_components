@@ -1,12 +1,14 @@
 """The robotic system's like_keras components, on one set of standard robot ports.
 
-    from robot_components import RobotComponent, PartComponent, ServoComponent, CameraComponent
+    from robot_components import RobotComponent, PartComponent, ServoComponent, CameraComponent, ConveyorComponent
 
     RobotComponent(lk.Component)        every component of the robotic system, hardware or software: standard ports
       PartComponent(RobotComponent)     + a driver inside, reached only through its Protocol
-        ServoComponent, CameraComponent, RgbdCameraComponent(CameraComponent)
+        ServoComponent, ConveyorComponent, CameraComponent,
+        RgbdCameraComponent(CameraComponent), HyperspectralCameraComponent(CameraComponent)
     ServoDiagnostics, CameraDiagnostics, RgbdCameraDiagnostics   each type's diagnostics spec, pure data
-                                        (robot_diagnostics, re-exported by diagnostics.py with observe / diagnose)
+                                        (robot_diagnostics, re-exported by diagnostics.py with observe / diagnose;
+                                        ConveyorDiagnostics, HyperspectralCameraDiagnostics are diagnostics.py's own)
     transition                          the cell's status state machine, a pure function (status.py)
 
 Zach, 2026-12-10: "RobotComponent actually 100% needs to [live] in our domain because we get the robot_msgs and like
@@ -17,17 +19,20 @@ Runtime dependencies: robot_msgs, like_keras and robot_diagnostics (which stands
 import the standard library and robot_msgs only, so a driver names them without importing like_keras — docs/peps/0002.
 """
 
-from robot_components.camera import CameraComponent, RgbdCameraComponent
+from robot_components.camera import CameraComponent, HyperspectralCameraComponent, RgbdCameraComponent
+from robot_components.conveyor import ConveyorComponent
 from robot_components.diagnostics import (
     CameraDiagnostics,
+    ConveyorDiagnostics,
     Diagnostics,
+    HyperspectralCameraDiagnostics,
     RgbdCameraDiagnostics,
     ServoDiagnostics,
     diagnose,
     initial_state,
     observe,
 )
-from robot_components.driver_protocols import CameraDriver, PartDriver, ServoDriver, missing_calls
+from robot_components.driver_protocols import CameraDriver, ConveyorDriver, PartDriver, ServoDriver, missing_calls
 from robot_components.part import PartComponent
 from robot_components.robot import (
     ACTUATOR_INPUTS,
@@ -53,6 +58,8 @@ def __getattr__(name: str):
 
 
 __all__ = ["ACTUATOR_INPUTS", "GETS", "STANDARD_INPUTS", "STANDARD_OUTPUTS", "CameraComponent", "CameraDiagnostics",
-           "CameraDriver", "Diagnostics", "Finding", "PartComponent", "PartDriver", "RgbdCameraComponent",
+           "CameraDriver", "ConveyorComponent", "ConveyorDiagnostics", "ConveyorDriver", "Diagnostics", "Finding",
+           "HyperspectralCameraComponent", "HyperspectralCameraDiagnostics", "PartComponent", "PartDriver",
+           "RgbdCameraComponent",
            "RgbdCameraDiagnostics", "RobotComponent", "ServoComponent", "ServoDiagnostics", "ServoDriver", "diagnose",
            "initial_state", "missing_calls", "observe", "transition"]

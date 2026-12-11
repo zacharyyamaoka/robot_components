@@ -20,12 +20,15 @@ robot_diagnostics 0.2.0 shipped those specs on robot_msgs alone (docs/peps/0002,
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from robot_diagnostics import (
     CameraDiagnostics,
     CanBusDiagnostics,
     ComputerDiagnostics,
     Diagnostics,
     ImuDiagnostics,
+    Limits,
     RgbdCameraDiagnostics,
     ServoDiagnostics,
     diagnose,
@@ -33,6 +36,42 @@ from robot_diagnostics import (
     observe,
 )
 from robot_diagnostics.live import health_of
+from robot_diagnostics.live.specs import GAP_FACTOR, STALE_ERROR_S
+from robot_diagnostics.live.tasks import Heartbeat, Staleness
+
+at_most = Limits.at_most
+
+# WHY these two specs live here, not in robot_diagnostics (2026-12-10, Milestone 1 parts): robot_diagnostics has no spec for a
+# conveyor or a hyperspectral camera yet. They are pure data in its shape, built from its task kinds, so moving them there later
+# is a cut and paste (then re-export them like the others).
+
+# WHY 50 Hz: the belt is a moteus board in velocity mode, the servo's loop (robot_diagnostics SERVO_HZ, the catalog's driver.loop_rate).
+CONVEYOR_HZ = 50.0
+
+
+@dataclass(frozen=True)
+class ConveyorDiagnostics(Diagnostics):
+    """A conveyor's live diagnostics from its robot_msgs ``JointState`` readings (travel m, speed m/s): is it answering, and
+    is its stamp moving. WHY no rate or effort task: a belt's loop rate is its host's, and its drive force has no cap in the
+    reading to judge it against (ConveyorSettings caps speed and acceleration only)."""
+
+    heartbeat: Heartbeat | None = Heartbeat(limits=at_most(STALE_ERROR_S, warn=GAP_FACTOR / CONVEYOR_HZ), limits_from="proposed")
+    stamp: Staleness | None = Staleness(source="header.stamp", limits=at_most(STALE_ERROR_S, warn=GAP_FACTOR / CONVEYOR_HZ),
+                                        limits_from="proposed", title="reading stamp")
+
+
+@dataclass(frozen=True)
+class HyperspectralCameraDiagnostics(CameraDiagnostics):
+    """A hyperspectral camera's live diagnostics from its spectral cubes (robot_drivers' SpectralFrame: ``data`` (lines,
+    pixels, bands) and a ``header``): the colour camera's checks, with blank read over the cube.
+
+    WHY no frame rate and a 1 s stamp warn (agent, 2026-12-10): a cube is ``lines`` pushbroom lines, so its period is lines / line
+    rate, set per camera (the CHNSpec's 64 lines at its AcquisitionFrameRate); 30 fps would warn on every working one."""
+
+    heartbeat: Heartbeat | None = Heartbeat(limits=at_most(STALE_ERROR_S, warn=1.0), limits_from="proposed")
+    stamp: Staleness | None = Staleness(source="header.stamp", limits=at_most(STALE_ERROR_S, warn=1.0), limits_from="proposed",
+                                        title="cube stamp")
+    frame_rate: None = None
 
 
 def dx_due(now_s: float, last_evaluated_s: float | None, period_s: float) -> bool:
@@ -46,5 +85,6 @@ def dx_due(now_s: float, last_evaluated_s: float | None, period_s: float) -> boo
     return now_s - last_evaluated_s >= period_s
 
 
-__all__ = ["CameraDiagnostics", "CanBusDiagnostics", "ComputerDiagnostics", "Diagnostics", "ImuDiagnostics",
-           "RgbdCameraDiagnostics", "ServoDiagnostics", "diagnose", "dx_due", "health_of", "initial_state", "observe"]
+__all__ = ["CONVEYOR_HZ", "CameraDiagnostics", "CanBusDiagnostics", "ComputerDiagnostics", "ConveyorDiagnostics",
+           "Diagnostics", "HyperspectralCameraDiagnostics", "ImuDiagnostics", "RgbdCameraDiagnostics", "ServoDiagnostics",
+           "diagnose", "dx_due", "health_of", "initial_state", "observe"]

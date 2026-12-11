@@ -19,19 +19,21 @@ An actuator part (`ServoComponent`) adds `set_state` (`control/ServoCommand`, la
 
 | Port | Type | When |
 |---|---|---|
-| `current_state` | ServoState / Image | every step |
+| `current_state` | ServoState / JointState (a conveyor) / Image / a spectral cube (hyperspectral) | every step |
 | `current_config` | the settings as they read back | first step, after a set_config, a utility or a get_config |
 | `diagnostics` | `std/DiagnosticRecord` | every `dx_period_s` (1 s by default; every update when run eager), on `get_diagnostics`, and when the status changes; computed by the component from the state it saved |
 | `status` | `str`, robot_msgs `std.MODES`, from the state machine ([the cell](cell.md)) | when it changes, or on `get_status` |
 | `response` | `interaction/UserResponse` (`done` / `refused`) | the step a request arrives |
 
-`RgbdCameraComponent` adds `depth`; cameras add `camera_info`. lk.Component's own `log`, `health`, `metrics` are there
+Actuators (`ServoComponent`, `ConveyorComponent`) add `set_state`; `RgbdCameraComponent` adds `depth`; cameras add
+`camera_info`. lk.Component's own `log`, `health`, `metrics` are there
 too, and `health` carries the diagnostics' level and code.
 
 ## Refuses (and says why)
 
 - A part without a driver, or a driver missing a Protocol call: refused at activate, naming the missing calls.
-- `RgbdCameraComponent` over a driver whose `kind` is not `"rgbd"`: refused at activate.
+- `RgbdCameraComponent` over a driver whose `kind` is not `"rgbd"`, `HyperspectralCameraComponent` over one that is
+  not `"hyperspectral"`, `CameraComponent` over a hyperspectral one: refused at activate.
 - A refused `set_config` / `set_state` (the driver raised): held in `state.refusal`, logged once, never raised; the
   settings that read back are published.
 - A `read()` that raises: an `error` diagnostic `ReadFailed`, not a crash.
