@@ -15,11 +15,14 @@ concurrency:
   group: docs
   cancel-in-progress: true
 env:
-  # WHY git sources here: pyproject's [tool.uv.sources] are this machine's checkouts (/home/bam/...); CI has none.
-  SOURCES: >-
-    --no-sources
-    --with robot-msgs@git+https://github.com/zacharyyamaoka/robot_msgs@main
-    --with like-keras@git+https://github.com/zacharyyamaoka/like_keras@main
+  # WHY git URLs: pyproject's [tool.uv.sources] are this machine's checkouts (/home/bam/...); CI has none.
+  # WHY uv pip, not `uv run --no-sources --with ...` (red on 2026-12-11, run 48696237669): uv run resolves the project's
+  # own dependencies from PyPI first, and like-keras is not on PyPI, so a --with direct URL never gets a say. uv pip
+  # install with the direct URLs beside `.` satisfies them in one resolve (the pattern robot_models' CI uses).
+  GIT_DEPS: >-
+    robot-msgs@git+https://github.com/zacharyyamaoka/robot_msgs@main
+    like-keras@git+https://github.com/zacharyyamaoka/like_keras@main
+    robot-models-lib@git+https://github.com/zacharyyamaoka/robot_models@main
 jobs:
   docs:
     runs-on: ubuntu-24.04
@@ -31,13 +34,14 @@ jobs:
           python-version: "3.13"
       - name: Package graph
         run: python3 tools/package_graph.py --check
+      - name: Install
+        run: |
+          uv venv --python 3.13 .ci-venv
+          uv pip install --python .ci-venv --no-sources --group dev --group docs $GIT_DEPS .
       - name: Tests
-        run: >-
-          uv run --project . --group dev $SOURCES
-          --with robot-models-lib@git+https://github.com/zacharyyamaoka/robot_models@main
-          pytest -q tests || echo "pytest exited $?"
+        run: .ci-venv/bin/python -m pytest -q tests || echo "pytest exited $?"
       - name: Docs
-        run: uv run --project . --group docs $SOURCES mkdocs build --strict
+        run: .ci-venv/bin/mkdocs build --strict
       - name: Deploy (Cloudflare, behind Access)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
