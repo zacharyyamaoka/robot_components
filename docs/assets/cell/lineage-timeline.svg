@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 680" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13">
+  <!-- The same cell, drawn again and again: prior art for RobotComponent by year, in three lanes. Axis compressed before 1990. -->
+  <rect width="1240" height="680" rx="14" fill="#131313"/>
+  <text x="30" y="40" fill="#f2f2f2" font-size="18" font-weight="700">The same cell, drawn again and again</text>
+  <text x="30" y="62" fill="#a7b4b6">a pure core, a boundary of typed ports, state and modes in between · axis compressed before 1990</text>
+  <line x1="70" y1="90" x2="70" y2="645" stroke="#2a2a2a"/>
+  <text x="70" y="665" fill="#757575" text-anchor="middle">1960</text>
+  <line x1="130" y1="90" x2="130" y2="645" stroke="#2a2a2a"/>
+  <text x="130" y="665" fill="#757575" text-anchor="middle">1970</text>
+  <line x1="190" y1="90" x2="190" y2="645" stroke="#2a2a2a"/>
+  <text x="190" y="665" fill="#757575" text-anchor="middle">1980</text>
+  <line x1="250" y1="90" x2="250" y2="645" stroke="#2a2a2a"/>
+  <text x="250" y="665" fill="#757575" text-anchor="middle">1990</text>
+  <line x1="515" y1="90" x2="515" y2="645" stroke="#2a2a2a"/>
+  <text x="515" y="665" fill="#757575" text-anchor="middle">2000</text>
+  <line x1="780" y1="90" x2="780" y2="645" stroke="#2a2a2a"/>
+  <text x="780" y="665" fill="#757575" text-anchor="middle">2010</text>
+  <line x1="1045" y1="90" x2="1045" y2="645" stroke="#2a2a2a"/>
+  <text x="1045" y="665" fill="#757575" text-anchor="middle">2020</text>
+  <text x="30" y="127" fill="#b39ddb" font-weight="700" font-size="14">Software architecture</text>
+  <line x1="60" y1="185" x2="1220" y2="185" stroke="#b39ddb" stroke-opacity="0.45" stroke-width="2"/>
+  <line x1="82" y1="185" x2="82" y2="173" stroke="#b39ddb" stroke-opacity="0.5"/>
+  <circle cx="82" cy="185" r="5" fill="#b39ddb" stroke="#131313" stroke-width="2"/>
+  <text x="86" y="169" fill="#e0e0e0" text-anchor="start"><tspan fill="#b39ddb">1962</tspan> Simon: stable subassemblies</text>
+  <line x1="142" y1="185" x2="142" y2="199" stroke="#b39ddb" stroke-opacity="0.5"/>
+  <circle cx="142" cy="185" r="5" fill="#b39ddb" stroke="#131313" stroke-width="2"/>
+  <text x="146" y="211" fill="#e0e0e0" text-anchor="start"><tspan fill="#b39ddb">1972</tspan> Parnas: information hiding</text>
+  <line x1="148" y1="185" x2="148" y2="149" stroke="#b39ddb" stroke-opacity="0.5"/>
+  <circle cx="148" cy="185" r="5" fill="#b39ddb" stroke="#131313" stroke-width="2"/>
+  <text x="152" y="145" fill="#e0e0e0" text-anchor="start"><tspan fill="#b39ddb">1973</tspan> Hewitt: actors</text>
+  <line x1="232" y1="185" x2="232" y2="223" stroke="#b39ddb" stroke-opacity="0.5"/>
+  <circle cx="232" cy="185" r="5" fill="#b39ddb" stroke="#131313" stroke-width="2"/>
+  <text x="236" y="235" fill="#e0e0e0" text-anchor="start"><tspan fill="#b39ddb">1987</tspan> Mills: Cleanroom box structures</text>
+  <line x1="330" y1="185" x2="330" y2="173" stroke="#b39ddb" stroke-opacity="0.5"/>
+  <circle cx="330" cy="185" r="5" fill="#b39ddb" stroke="#131313" stroke-width="2"/>
+  <text x="334" y="169" fill="#e0e0e0" text-anchor="start"><tspan fill="#b39ddb">1993</tspan> Kay: objects as cells</text>
+  <line x1="648" y1="185" x2="648" y2="199" stroke="#b39ddb" stroke-opacity="0.5"/>
+  <circle cx="648" cy="185" r="5" fill="#b39ddb" stroke="#131313" stroke-width="2"/>
+  <text x="652" y="211" fill="#e0e0e0" text-anchor="start"><tspan fill="#b39ddb">2005</tspan> Cockburn: ports &amp; adapters</text>
+  <line x1="727" y1="185" x2="727" y2="173" stroke="#b39ddb" stroke-opacity="0.5"/>
+  <circle cx="727" cy="185" r="5" fill="#b39ddb" stroke="#131313" stroke-width="2"/>
+  <text x="731" y="169" fill="#e0e0e0" text-anchor="start"><tspan fill="#b39ddb">2008</tspan> Palermo: onion</text>
+  <line x1="833" y1="185" x2="833" y2="223" stroke="#b39ddb" stroke-opacity="0.5"/>
+  <circle cx="833" cy="185" r="5" fill="#b39ddb" stroke="#131313" stroke-width="2"/>
+  <text x="837" y="235" fill="#e0e0e0" text-anchor="start"><tspan fill="#b39ddb">2012</tspan> Bernhardt: functional core, imperative shell</text>
+  <line x1="833" y1="185" x2="833" y2="149" stroke="#b39ddb" stroke-opacity="0.5"/>
+  <circle cx="833" cy="185" r="5" fill="#b39ddb" stroke="#131313" stroke-width="2"/>
+  <text x="837" y="145" fill="#e0e0e0" text-anchor="start"><tspan fill="#b39ddb">2012</tspan> Martin: clean architecture</text>
+  <line x1="912" y1="185" x2="912" y2="199" stroke="#b39ddb" stroke-opacity="0.5"/>
+  <circle cx="912" cy="185" r="5" fill="#b39ddb" stroke="#131313" stroke-width="2"/>
+  <text x="916" y="211" fill="#e0e0e0" text-anchor="start"><tspan fill="#b39ddb">2015</tspan> Elm / Redux: reducers</text>
+  <line x1="992" y1="185" x2="992" y2="173" stroke="#b39ddb" stroke-opacity="0.5"/>
+  <circle cx="992" cy="185" r="5" fill="#b39ddb" stroke="#131313" stroke-width="2"/>
+  <text x="996" y="169" fill="#e0e0e0" text-anchor="start"><tspan fill="#b39ddb">2018</tspan> Ousterhout: deep modules</text>
+  <text x="30" y="332" fill="#80cbc4" font-weight="700" font-size="14">Robot software</text>
+  <line x1="60" y1="390" x2="1220" y2="390" stroke="#80cbc4" stroke-opacity="0.45" stroke-width="2"/>
+  <line x1="409" y1="390" x2="409" y2="354" stroke="#80cbc4" stroke-opacity="0.5"/>
+  <circle cx="409" cy="390" r="5" fill="#80cbc4" stroke="#131313" stroke-width="2"/>
+  <text x="413" y="350" fill="#e0e0e0" text-anchor="start"><tspan fill="#80cbc4">1996</tspan> Radestock &amp; Eisenbach: 4 Cs</text>
+  <line x1="436" y1="390" x2="436" y2="404" stroke="#80cbc4" stroke-opacity="0.5"/>
+  <circle cx="436" cy="390" r="5" fill="#80cbc4" stroke="#131313" stroke-width="2"/>
+  <text x="440" y="416" fill="#e0e0e0" text-anchor="start"><tspan fill="#80cbc4">1997</tspan> GenoM (LAAS)</text>
+  <line x1="488" y1="390" x2="488" y2="378" stroke="#80cbc4" stroke-opacity="0.5"/>
+  <circle cx="488" cy="390" r="5" fill="#80cbc4" stroke="#131313" stroke-width="2"/>
+  <text x="492" y="374" fill="#e0e0e0" text-anchor="start"><tspan fill="#80cbc4">1999</tspan> SmartSoft (Schlegel)</text>
+  <line x1="542" y1="390" x2="542" y2="428" stroke="#80cbc4" stroke-opacity="0.5"/>
+  <circle cx="542" cy="390" r="5" fill="#80cbc4" stroke="#131313" stroke-width="2"/>
+  <text x="546" y="440" fill="#e0e0e0" text-anchor="start"><tspan fill="#80cbc4">2001</tspan> OROCOS RTT TaskContext</text>
+  <line x1="700" y1="390" x2="700" y2="354" stroke="#80cbc4" stroke-opacity="0.5"/>
+  <circle cx="700" cy="390" r="5" fill="#80cbc4" stroke="#131313" stroke-width="2"/>
+  <text x="704" y="350" fill="#e0e0e0" text-anchor="start"><tspan fill="#80cbc4">2007</tspan> ROS nodes</text>
+  <line x1="754" y1="390" x2="754" y2="404" stroke="#80cbc4" stroke-opacity="0.5"/>
+  <circle cx="754" cy="390" r="5" fill="#80cbc4" stroke="#131313" stroke-width="2"/>
+  <text x="758" y="416" fill="#e0e0e0" text-anchor="start"><tspan fill="#80cbc4">2009</tspan> BRICS: 5Cs (Bruyninckx)</text>
+  <line x1="939" y1="390" x2="939" y2="378" stroke="#80cbc4" stroke-opacity="0.5"/>
+  <circle cx="939" cy="390" r="5" fill="#80cbc4" stroke="#131313" stroke-width="2"/>
+  <text x="935" y="374" fill="#e0e0e0" text-anchor="end"><tspan fill="#80cbc4">2016</tspan> Drake: System + Context</text>
+  <line x1="966" y1="390" x2="966" y2="428" stroke="#80cbc4" stroke-opacity="0.5"/>
+  <circle cx="966" cy="390" r="5" fill="#80cbc4" stroke="#131313" stroke-width="2"/>
+  <text x="962" y="440" fill="#e0e0e0" text-anchor="end"><tspan fill="#80cbc4">2017</tspan> RobMoSys</text>
+  <line x1="992" y1="390" x2="992" y2="354" stroke="#80cbc4" stroke-opacity="0.5"/>
+  <circle cx="992" cy="390" r="5" fill="#80cbc4" stroke="#131313" stroke-width="2"/>
+  <text x="988" y="350" fill="#e0e0e0" text-anchor="end"><tspan fill="#80cbc4">2018</tspan> ROS 2 lifecycle nodes</text>
+  <line x1="1045" y1="390" x2="1045" y2="452" stroke="#80cbc4" stroke-opacity="0.5"/>
+  <circle cx="1045" cy="390" r="5" fill="#80cbc4" stroke="#131313" stroke-width="2"/>
+  <text x="1041" y="464" fill="#e0e0e0" text-anchor="end"><tspan fill="#80cbc4">2020</tspan> ros2_control hardware components</text>
+  <line x1="1124" y1="390" x2="1124" y2="330" stroke="#80cbc4" stroke-opacity="0.5"/>
+  <circle cx="1124" cy="390" r="5" fill="#80cbc4" stroke="#131313" stroke-width="2"/>
+  <text x="1120" y="326" fill="#e0e0e0" text-anchor="end"><tspan fill="#80cbc4">2023</tspan> dora-rs</text>
+  <line x1="1151" y1="390" x2="1151" y2="404" stroke="#80cbc4" stroke-opacity="0.5"/>
+  <circle cx="1151" cy="390" r="5" fill="#80cbc4" stroke="#131313" stroke-width="2"/>
+  <text x="1147" y="416" fill="#e0e0e0" text-anchor="end"><tspan fill="#80cbc4">2024</tspan> Copper</text>
+  <line x1="1204" y1="390" x2="1204" y2="378" stroke="#80cbc4" stroke-opacity="0.5"/>
+  <circle cx="1204" cy="390" r="7" fill="#f2f2f2" stroke="#131313" stroke-width="2"/>
+  <text x="1200" y="374" fill="#ffffff" text-anchor="end" font-weight="700"><tspan fill="#80cbc4">2026</tspan> robot_components</text>
+  <text x="30" y="522" fill="#ffcc80" font-weight="700" font-size="14">Industrial automation</text>
+  <line x1="60" y1="580" x2="1220" y2="580" stroke="#ffcc80" stroke-opacity="0.45" stroke-width="2"/>
+  <line x1="330" y1="580" x2="330" y2="568" stroke="#ffcc80" stroke-opacity="0.5"/>
+  <circle cx="330" cy="580" r="5" fill="#ffcc80" stroke="#131313" stroke-width="2"/>
+  <text x="334" y="564" fill="#e0e0e0" text-anchor="start"><tspan fill="#ffcc80">1993</tspan> IEC 61131-3 function blocks</text>
+  <line x1="594" y1="580" x2="594" y2="594" stroke="#ffcc80" stroke-opacity="0.5"/>
+  <circle cx="594" cy="580" r="5" fill="#ffcc80" stroke="#131313" stroke-width="2"/>
+  <text x="598" y="606" fill="#e0e0e0" text-anchor="start"><tspan fill="#ffcc80">2003</tspan> AUTOSAR software components</text>
+  <line x1="594" y1="580" x2="594" y2="544" stroke="#ffcc80" stroke-opacity="0.5"/>
+  <circle cx="594" cy="580" r="5" fill="#ffcc80" stroke="#131313" stroke-width="2"/>
+  <text x="598" y="540" fill="#e0e0e0" text-anchor="start"><tspan fill="#ffcc80">2003</tspan> EtherCAT state machine</text>
+  <line x1="648" y1="580" x2="648" y2="568" stroke="#ffcc80" stroke-opacity="0.5"/>
+  <circle cx="648" cy="580" r="5" fill="#ffcc80" stroke="#131313" stroke-width="2"/>
+  <text x="652" y="564" fill="#e0e0e0" text-anchor="start"><tspan fill="#ffcc80">2005</tspan> IEC 61499 function blocks</text>
+  <line x1="727" y1="580" x2="727" y2="618" stroke="#ffcc80" stroke-opacity="0.5"/>
+  <circle cx="727" cy="580" r="5" fill="#ffcc80" stroke="#131313" stroke-width="2"/>
+  <text x="731" y="630" fill="#e0e0e0" text-anchor="start"><tspan fill="#ffcc80">2008</tspan> OPC UA objects + nameplate</text>
+</svg>

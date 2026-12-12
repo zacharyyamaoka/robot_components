@@ -55,27 +55,12 @@ everything above it (wrapping, ports, RobotDx) is this package's job, tested by 
 ![Hexagonal view: an inner hexagon labelled functional core (my_function, observe, diagnose, transition; pure), an outer hexagon labelled component (like_keras ports on the driving side to the left), a ServoDriver protocol port on the right, and outside it the hardware interface with three adapters: real MoteusServoPart, twin on a robot_models model, ideal / replay](../assets/cell/two-shells-hexagonal.svg)
 ## Prior art
 
-None of this is new, and that is the point. The same shape keeps being rediscovered:
-
-- **Objects as cells.** Alan Kay described Smalltalk's objects as biological cells, or computers on a network,
-  that can only talk to each other by message (*The Early History of Smalltalk*, 1993). Here, the ports are the
-  messages.
-- **Functional core, imperative shell.** Gary Bernhardt (*Boundaries*, 2012): every decision lives in a pure core;
-  a thin shell does the I/O. Here, the core is `my_function()`; the shell is the component plus the driver.
-- **Hexagonal architecture / ports and adapters.** Alistair Cockburn (2005): the application sits in the middle,
-  talks to the world only through ports, and each technology gets an adapter, with a test adapter beside the real
-  one. Here, the driver protocol is the port, the driver is the adapter, and the twin is the test adapter.
-- **Onion and clean architecture.** Jeffrey Palermo (2008) and Robert C. Martin (2012): concentric rings, with
-  every source dependency pointing inward. Here, the import rules that `tests/test_import_direction.py` (in this
-  repo) and robot_drivers' `test_plain_python.py` enforce.
-- **The 5Cs.** Herman Bruyninckx (KU Leuven): Computation, Communication, Coordination and Configuration as
-  separable concerns, with Composition as the operator over the four (above).
-- **RobMoSys.** The EU Horizon 2020 project (2017–2021) on composable robot software, built on Bruyninckx's
-  separation of concerns: components with explicit service ports, and "early binding of semantics, late binding of
-  technology". Here, the protocol fixes the meaning early, and the driver chooses the technology late.
-- **Cleanroom box structures.** Harlan Mills et al., IBM (1980s): black box → state box → clear box, pulling hidden
-  state out of a function so that it is passed in and handed back. Here, `state` and `config` are injected, never
-  hard-coded.
+None of this is new, and that is the point. Software architecture (Cleanroom's state box, Kay's objects as cells,
+Cockburn's ports and adapters, Bernhardt's functional core), robot software (GenoM, SmartSoft, OROCOS, BRICS' 5Cs,
+Drake, RobMoSys, ros2_control) and industrial automation (IEC 61499 function blocks, AUTOSAR, EtherCAT) have each drawn
+this cell. Schlegel's SmartSoft component for RobMoSys (2019) maps onto `RobotComponent` box for box.
+[Prior art](prior-art.md) has the mapping, a sixty-year timeline, what we changed on purpose, and what they have that
+we don't yet.
 
 ## Redrawn from the code
 

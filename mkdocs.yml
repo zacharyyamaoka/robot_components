@@ -31,6 +31,7 @@ nav:
       - Scope: explanation/scope.md
       - System: explanation/system.md
       - The cell: explanation/cell.md
+      - Prior art: explanation/prior-art.md
       - Domain model: explanation/domain-model.md
       - Contract: explanation/contract.md
       - Decisions: peps/index.md

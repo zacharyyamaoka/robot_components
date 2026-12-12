@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 700" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14">
+  <!-- Schlegel's SmartSoft / RobMoSys software component (RoboSoft 2019, slide 16), redrawn, with each part tagged by its robot_components counterpart (teal). -->
+  <rect width="1240" height="700" rx="14" fill="#131313"/>
+  <g transform="translate(40,0)">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8fa3ff"/>
+    </marker>
+  </defs>
+
+  <text x="30" y="40" fill="#f2f2f2" font-size="18" font-weight="700">SmartSoft software component (Schlegel, RobMoSys, 2019), redrawn</text>
+  <text x="30" y="62" fill="#a7b4b6" font-size="13">grey: their part · teal: what it is in robot_components</text>
+
+  <!-- outer frame: the component -->
+  <rect x="190" y="90" width="810" height="470" rx="10" fill="#141c14" stroke="#81c784" stroke-width="3"/>
+  <text x="206" y="114" fill="#81c784" font-weight="700">software component</text>
+  <text x="206" y="132" fill="#80cbc4" font-size="12">→ RobotComponent</text>
+  <!-- red dashed: the generated, middleware-independent shell -->
+  <rect x="245" y="145" width="700" height="345" rx="8" fill="none" stroke="#e57373" stroke-width="2" stroke-dasharray="7 5"/>
+  <text x="935" y="164" fill="#e57373" font-size="12" text-anchor="end">generated shell (the membrane)</text>
+
+  <!-- left: system-level ports -->
+  <g font-size="13">
+    <rect x="120" y="175" width="125" height="34" rx="4" fill="#1c2a1c" stroke="#81c784"/>
+    <text x="182" y="197" fill="#e0e0e0" text-anchor="middle">state</text>
+    <rect x="120" y="240" width="125" height="34" rx="4" fill="#1c2a1c" stroke="#81c784"/>
+    <text x="182" y="262" fill="#e0e0e0" text-anchor="middle">dynamic wiring</text>
+    <rect x="120" y="305" width="125" height="34" rx="4" fill="#1c2a1c" stroke="#81c784"/>
+    <text x="182" y="327" fill="#e0e0e0" text-anchor="middle">parameter</text>
+    <rect x="120" y="370" width="125" height="34" rx="4" fill="#1c2a1c" stroke="#81c784"/>
+    <text x="182" y="392" fill="#e0e0e0" text-anchor="middle">monitoring</text>
+  </g>
+  <g fill="#80cbc4" font-size="12" text-anchor="end">
+    <text x="112" y="182">control ·</text>
+    <text x="112" y="197">lifecycle_request</text>
+    <text x="112" y="250">wired outside:</text>
+    <text x="112" y="265">like_keras System</text>
+    <text x="112" y="320">set_config ·</text>
+    <text x="112" y="335">current_config</text>
+    <text x="112" y="385">diagnostics · health</text>
+  </g>
+
+  <!-- lifecycle -->
+  <rect x="285" y="170" width="250" height="190" rx="12" fill="#1e1e22" stroke="#9e9e9e"/>
+  <text x="300" y="192" fill="#e0e0e0" font-weight="700">Component lifecycle</text>
+  <g font-size="12" fill="#e0e0e0" text-anchor="middle">
+    <rect x="320" y="205" width="90" height="24" rx="4" fill="#3a2e3e" stroke="#ce93d8"/><text x="365" y="222">Init</text>
+    <rect x="320" y="250" width="90" height="40" rx="4" fill="#3a2e3e" stroke="#ce93d8"/><text x="365" y="266">Alive</text><text x="365" y="282" fill="#bdbdbd" font-size="10">user modes inside</text>
+    <rect x="430" y="255" width="92" height="24" rx="4" fill="#3a2e3e" stroke="#ce93d8"/><text x="476" y="272">FatalError</text>
+    <rect x="320" y="315" width="90" height="24" rx="4" fill="#3a2e3e" stroke="#ce93d8"/><text x="365" y="332">Shutdown</text>
+  </g>
+  <g stroke="#8fa3ff" stroke-width="1.5" fill="none" marker-end="url(#a)">
+    <path d="M365,229 L365,248"/><path d="M365,290 L365,313"/><path d="M410,270 L428,268"/>
+  </g>
+  <text x="410" y="378" fill="#80cbc4" font-size="12" text-anchor="middle">→ like_keras lifecycle (ROS 2 managed),</text>
+  <text x="410" y="394" fill="#80cbc4" font-size="12" text-anchor="middle">the type's SCXML machine inside it;</text>
+  <text x="410" y="410" fill="#80cbc4" font-size="12" text-anchor="middle">out: lifecycle · mode · activity</text>
+
+  <!-- run-time configuration + monitoring -->
+  <rect x="285" y="425" width="250" height="26" rx="4" fill="#3a2e3e" stroke="#ce93d8"/>
+  <text x="410" y="443" fill="#e0e0e0" font-size="12" text-anchor="middle">Run-time configuration · Monitoring</text>
+  <text x="410" y="470" fill="#80cbc4" font-size="12" text-anchor="middle">→ state.current_config · observe() / diagnose()</text>
+  <g stroke="#8fa3ff" stroke-width="1.5" fill="none" marker-end="url(#a)" marker-start="url(#a)">
+    <path d="M247,322 L283,438"/><path d="M247,387 L283,440"/><path d="M247,192 L283,230"/>
+  </g>
+
+  <!-- user space: the functional core -->
+  <path d="M600,195 C640,160 760,160 800,190 C850,220 830,250 845,280 C860,320 820,345 830,380 C840,430 760,460 700,445 C640,432 590,420 595,370 C598,330 575,300 585,265 C592,235 575,215 600,195 Z" fill="#4a3f1a" stroke="#ffcc80" stroke-width="2"/>
+  <text x="712" y="215" fill="#fff3e0" font-weight="700" text-anchor="middle">User-space component</text>
+  <text x="712" y="233" fill="#fff3e0" font-weight="700" text-anchor="middle">supplier code</text>
+  <text x="712" y="258" fill="#ffe0b2" font-size="12" text-anchor="middle">managed tasks</text>
+  <rect x="655" y="330" width="115" height="32" rx="3" fill="#f9a825" stroke="#131313"/>
+  <text x="712" y="351" fill="#131313" font-size="13" font-weight="700" text-anchor="middle">functional library</text>
+  <text x="712" y="392" fill="#80cbc4" font-size="12" text-anchor="middle">→ the nucleus: my_function(),</text>
+  <text x="712" y="408" fill="#80cbc4" font-size="12" text-anchor="middle">step / observe, the driver</text>
+  <text x="712" y="424" fill="#80cbc4" font-size="12" text-anchor="middle">behind its Protocol</text>
+  <g stroke="#8fa3ff" stroke-width="1.5" fill="none" marker-end="url(#a)" marker-start="url(#a)">
+    <path d="M537,265 L583,265"/>
+  </g>
+
+  <!-- right: service ports -->
+  <g font-size="13">
+    <rect x="945" y="200" width="150" height="34" rx="4" fill="#1c2a1c" stroke="#81c784"/>
+    <text x="1020" y="222" fill="#e0e0e0" text-anchor="middle">Service A (query)</text>
+    <rect x="945" y="265" width="150" height="34" rx="4" fill="#1c2a1c" stroke="#81c784"/>
+    <text x="1020" y="287" fill="#e0e0e0" text-anchor="middle">Service B (push)</text>
+    <rect x="945" y="330" width="150" height="34" rx="4" fill="#1c2a1c" stroke="#81c784"/>
+    <text x="1020" y="352" fill="#e0e0e0" text-anchor="middle">send · event</text>
+  </g>
+  <g stroke="#8fa3ff" stroke-width="1.5" fill="none" marker-end="url(#a)" marker-start="url(#a)">
+    <path d="M840,217 L943,217"/><path d="M850,282 L943,282"/><path d="M840,347 L943,347"/>
+  </g>
+  <g fill="#80cbc4" font-size="12">
+    <text x="945" y="252">→ request / response</text>
+    <text x="945" y="317">→ current_state, Out ports</text>
+    <text x="945" y="382">→ set_state, In ports</text>
+  </g>
+
+  <!-- execution container + middleware -->
+  <line x1="200" y1="515" x2="990" y2="515" stroke="#a1887f" stroke-width="2" stroke-dasharray="2 5"/>
+  <text x="595" y="508" fill="#e0e0e0" font-size="13" text-anchor="middle">execution container (tasks, …)</text>
+  <text x="595" y="540" fill="#e0e0e0" font-size="13" text-anchor="middle">middleware and operating system</text>
+
+  <text x="595" y="600" fill="#80cbc4" font-size="13" text-anchor="middle">→ like_keras ticks the component; dora or in-process is the backend, picked at deployment</text>
+  <text x="595" y="622" fill="#80cbc4" font-size="13" text-anchor="middle">("early binding of semantics, late binding of technology")</text>
+  <text x="595" y="670" fill="#a7b4b6" font-size="12" text-anchor="middle">Their caption: a component with communication (service-oriented ports), configuration (resources, parameters), coordination (modes, lifecycle), computation.</text>
+  </g>
+</svg>
