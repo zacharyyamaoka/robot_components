@@ -488,14 +488,15 @@ class RobotComponent(Component):
         return self.state.current_config, self._config_answer(meta, rows, atomic=atomic, dry_run=dry_run)
 
     def _config_answer(self, meta: dict[str, str], rows: list[list[str]], *, atomic: bool, dry_run: bool) -> Any:
-        """The set_config's UserResponse: "refused" when no field was applied, kept or would be; else "done"."""
+        """The set_config's UserResponse: "refused" when a field was refused and none changed (or would change: a dry
+        run), so an atomic set that did not happen reads refused even beside a field already in effect; else "done"."""
         from robot_msgs.interaction import UserResponse
         from robot_msgs.std import Header
 
         self.__dict__["_rc_sets"] = self.__dict__.get("_rc_sets", 0) + 1
         request_id = meta.get("request_id") or f"set_config/{self.__dict__['_rc_sets']}"
-        good = [row for row in rows if row[1] != "refused"]
-        status = "refused" if rows and not good else "done"
+        changed = [row for row in rows if row[1] in ("applied", "restarted", "would_apply", "would_restart")]
+        status = "refused" if any(row[1] == "refused" for row in rows) and not changed else "done"
         text = "; ".join(f"{name} {kind}" + (f": {reason}" if reason else "") for name, kind, reason in rows)
         if dry_run:
             text = f"dry run, nothing applied: {text}"
