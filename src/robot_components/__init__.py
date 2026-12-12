@@ -8,6 +8,7 @@
     RobotComponent(lk.Component)        every component of the robotic system, hardware or software: standard ports
       PartComponent(RobotComponent)     + a driver inside, reached only through its Protocol
         ServoComponent, ConveyorComponent, SwitchComponent, CanBusComponent, CameraComponent,
+        ServoBusComponent         ONE component per CAN adapter, every servo an addressed channel (servo_bus.py)
         RgbdCameraComponent(CameraComponent), HyperspectralCameraComponent(CameraComponent)
     ServoDiagnostics, CameraDiagnostics, RgbdCameraDiagnostics, CanBusDiagnostics   each type's diagnostics spec, pure data
                                         (robot_diagnostics, re-exported by diagnostics.py with observe / diagnose;
@@ -46,12 +47,14 @@ from robot_components.driver_protocols import (
     CanBusDriver,
     ConveyorDriver,
     PartDriver,
+    ServoBusDriver,
     ServoDriver,
     SwitchDriver,
     missing_calls,
 )
 from robot_components.part import PartComponent
 from robot_components.registry import COMPONENT_CLASS, component, register
+from robot_components.servo_bus import ServoBusComponent, servo_bus_class
 from robot_components.robot import (
     ACTUATOR_INPUTS,
     GETS,
@@ -82,5 +85,5 @@ __all__ = ["ACTUATOR_INPUTS", "COMPONENT_CLASS", "component", "register", "GETS"
            "CameraDriver", "CanBusComponent", "CanBusDiagnostics", "CanBusDriver", "ConveyorComponent", "ConveyorDiagnostics", "ConveyorDriver", "Diagnostics", "Finding",
            "HyperspectralCameraComponent", "HyperspectralCameraDiagnostics", "LifecycleBridge", "PartComponent", "PartDriver",
            "ReadySignal", "RgbdCameraComponent",
-           "RgbdCameraDiagnostics", "RobotComponent", "ServoComponent", "ServoDiagnostics", "ServoDriver", "SwitchComponent", "SwitchDiagnostics", "SwitchDriver", "diagnose",
-           "initial_state", "missing_calls", "observe", "transition"]
+           "RgbdCameraDiagnostics", "RobotComponent", "ServoBusComponent", "ServoBusDriver", "ServoComponent", "ServoDiagnostics", "ServoDriver", "SwitchComponent", "SwitchDiagnostics", "SwitchDriver", "diagnose",
+           "initial_state", "missing_calls", "observe", "servo_bus_class", "transition"]

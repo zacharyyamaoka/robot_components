@@ -132,6 +132,31 @@ class CanBusDriver(PartDriver, Protocol):
     def configure(self, changes: CanBusConfig) -> CanBusConfig: ...
 
 
+@runtime_checkable
+class ServoBusDriver(PartDriver, Protocol):
+    """Every servo on one CAN adapter (driver_moteus' MoteusBusPart): `channels` {joint name: CAN id}, known when the
+    driver is built (from the hardware description, never discovered), `command(ServoCommand)` latches targets for any
+    subset of the channels (no frame sent), `exchange(command=None)` -> ONE bounded exchange with every board, a
+    ServoState naming every channel with one stamp (a channel not heard reads NaN and is named in
+    `header.meta["not_heard"]`), `read()` = `exchange(None)`. Its settings are the bus's own caps, a ServoConfig.
+
+    Zach, 2026-12-12: "we basically never communciate directly to each servo." "the simplest would be for us to just
+    know ahead of time which servos are on what bus. that is important hardware information." "You have a bus. you can
+    always send a message toa single servo on the bus by address by id basically.." """
+
+    channels: dict
+
+    def read(self) -> ServoState: ...
+
+    def exchange(self, command: ServoCommand | None = None) -> ServoState: ...
+
+    def command(self, command: ServoCommand) -> None: ...
+
+    def settings(self) -> ServoConfig: ...
+
+    def configure(self, changes: ServoConfig) -> ServoConfig: ...
+
+
 PART_DRIVER_CALLS = ("status", "settings", "configure", "utilities", "run")
 DRIVER_CALLS: dict[type, tuple[str, ...]] = {
     PartDriver: PART_DRIVER_CALLS,
@@ -140,6 +165,7 @@ DRIVER_CALLS: dict[type, tuple[str, ...]] = {
     ConveyorDriver: ("read", "command", *PART_DRIVER_CALLS),
     SwitchDriver: ("read", "command", *PART_DRIVER_CALLS),
     CanBusDriver: ("read", *PART_DRIVER_CALLS),
+    ServoBusDriver: ("exchange", "read", "command", *PART_DRIVER_CALLS),
 }
 """Each protocol's calls, in the order a refusal names them."""
 
@@ -147,7 +173,8 @@ DRIVER_ATTRIBUTES: dict[type, dict[str, type]] = {PartDriver: {"name": str}, Ser
                                                   CameraDriver: {"name": str, "kind": str},
                                                   ConveyorDriver: {"name": str},
                                                   SwitchDriver: {"name": str, "kind": str},
-                                                  CanBusDriver: {"name": str}}
+                                                  CanBusDriver: {"name": str},
+                                                  ServoBusDriver: {"name": str, "channels": dict}}
 """Each protocol's data attributes and their types."""
 
 
@@ -206,5 +233,5 @@ def _attributes_of(protocol: type) -> dict[str, Any]:
     return found
 
 
-__all__ = ["DRIVER_ATTRIBUTES", "DRIVER_CALLS", "PROTOCOLS", "protocol_for", "CameraDriver", "CanBusDriver", "ConveyorDriver", "PartDriver", "ServoDriver", "SwitchDriver",
+__all__ = ["DRIVER_ATTRIBUTES", "DRIVER_CALLS", "PROTOCOLS", "protocol_for", "CameraDriver", "CanBusDriver", "ConveyorDriver", "PartDriver", "ServoBusDriver", "ServoDriver", "SwitchDriver",
            "missing_calls"]
