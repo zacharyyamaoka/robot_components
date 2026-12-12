@@ -18,8 +18,13 @@ nav:
   - Home: index.md
   - Tutorial: tutorial/index.md
   - Gallery: gallery/
-  - How-to: how-to/index.md
-  - Reference: reference/index.md
+  - How-to:
+      - how-to/index.md
+      - Write your own component: how-to/write-your-own-component.md
+  - Reference:
+      - reference/index.md
+      - Registry: reference/registry.md
+      - Component ladder: reference/ladder.md
   - Explanation:
       - explanation/index.md
       - System: explanation/system.md

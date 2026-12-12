@@ -38,7 +38,8 @@ def test_the_how_to_runs_and_prints_what_it_shows():
         (shown,) = _blocks("text")
         printed = io.StringIO()
         with redirect_stdout(printed):
-            exec(compile(code, str(HOW_TO), "exec"), {"__name__": "how_to"})
+            # WHY dont_inherit: this file's `from __future__ import annotations` must not leak into the page's code
+            exec(compile(code, str(HOW_TO), "exec", dont_inherit=True), {"__name__": "how_to"})
         assert printed.getvalue().strip() == shown.strip()
     finally:
         registry.REGISTERED.clear()

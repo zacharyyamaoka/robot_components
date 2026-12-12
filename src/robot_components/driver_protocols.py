@@ -172,10 +172,38 @@ def missing_calls(driver: Any, protocol: type) -> tuple[str, ...]:
 
     WHY not only `isinstance(driver, protocol)`: a runtime_checkable Protocol says yes or no; a refusal must name what
     is missing, so the fix is one line."""
-    missing = [call for call in DRIVER_CALLS[protocol] if not callable(getattr(driver, call, None))]
-    missing += [name for name, kind in DRIVER_ATTRIBUTES[protocol].items()
-                if not isinstance(getattr(driver, name, None), kind)]
+    calls = DRIVER_CALLS.get(protocol) or _calls_of(protocol)
+    attributes = DRIVER_ATTRIBUTES.get(protocol) or _attributes_of(protocol)
+    missing = [call for call in calls if not callable(getattr(driver, call, None))]
+    missing += [name for name, kind in attributes.items()
+                if not isinstance(getattr(driver, name, None), kind if isinstance(kind, type) else object)]
     return tuple(missing)
+
+
+def _protocol_bases(protocol: type) -> list[type]:
+    return [cls for cls in reversed(protocol.__mro__) if cls not in (object, Protocol) and cls.__module__ != "typing"]
+
+
+def _calls_of(protocol: type) -> tuple[str, ...]:
+    """A Protocol defined elsewhere (a part type of your own, docs/how-to/write-your-own-component.md): its own calls
+    after the inherited ones, as DRIVER_CALLS orders them."""
+    names: list[str] = []
+    for cls in _protocol_bases(protocol):
+        own = DRIVER_CALLS.get(cls) or tuple(name for name, value in vars(cls).items()
+                                             if callable(value) and not name.startswith("_"))
+        names += [name for name in own if name not in names]
+    return tuple([name for name in names if name not in PART_DRIVER_CALLS] +
+                 [name for name in names if name in PART_DRIVER_CALLS])
+
+
+def _attributes_of(protocol: type) -> dict[str, Any]:
+    """A Protocol defined elsewhere: its data attributes (annotated, not called); the type is checked when it is a class
+    (annotations under `from __future__ import annotations` are strings, so then only presence is checked)."""
+    found: dict[str, Any] = {}
+    for cls in _protocol_bases(protocol):
+        found.update(DRIVER_ATTRIBUTES.get(cls) or {name: kind for name, kind in vars(cls).get("__annotations__", {}).items()
+                                                    if not name.startswith("_")})
+    return found
 
 
 __all__ = ["DRIVER_ATTRIBUTES", "DRIVER_CALLS", "PROTOCOLS", "protocol_for", "CameraDriver", "CanBusDriver", "ConveyorDriver", "PartDriver", "ServoDriver", "SwitchDriver",

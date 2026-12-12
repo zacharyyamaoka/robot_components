@@ -56,6 +56,28 @@ TYPED: dict[tuple[type, str], str] = {
 matches any kind, as a kind-less Contract does."""
 
 
+REGISTERED: dict[str, type] = {}
+"""Component classes added from outside this package (`register`), by part type key."""
+REGISTERED_TYPED: dict[tuple[type, str], str] = {}
+"""(settings type, kind) -> key for the registered part types: how `component(driver)` recognises their drivers."""
+
+
+def register(key: str, cls: type, *, settings_type: type | None = None, kind: str = "") -> type:
+    """Add `cls` (a RobotComponent subclass taking `driver=`) as the component of part type `key`. With `settings_type`
+    (and `kind`), `component(driver)` recognises a driver of that type by its settings, as the stock types are; without
+    it, pass `contract=` (anything with `.key`). Returns `cls`, so it also works as a class decorator's body.
+
+    WHY a registry you add to rather than a table you edit (Zach, 2026-12-11: "if you want to extend it, you should
+    just ... import the base component and then you can implement it yourself"): a new part type lives in its own repo
+    beside its driver; this package is not edited for it. A built-in key is refused: the stock table stays the stock."""
+    if key in COMPONENT_CLASS:
+        raise ValueError(f"{key!r} is a stock part type ({COMPONENT_CLASS[key]}); register a new key")
+    REGISTERED[key] = cls
+    if settings_type is not None:
+        REGISTERED_TYPED[(settings_type, kind)] = key
+    return cls
+
+
 def _outside_contract(settings_type: type, kind: str) -> Any:
     """The Contract declared beside `settings_type` in its own (already loaded) module, or None. Duck-typed: a
     robot_models Contract has `part_type`, `settings_type`, `kind` and `key`."""
@@ -77,7 +99,8 @@ def contract_key(driver: Any) -> str:
 def _detect(driver: Any) -> tuple[str, Any]:
     settings_type = type(driver.settings())
     kind = getattr(driver, "kind", "")
-    key = TYPED.get((settings_type, kind)) or TYPED.get((settings_type, ""))
+    key = (TYPED.get((settings_type, kind)) or TYPED.get((settings_type, ""))
+           or REGISTERED_TYPED.get((settings_type, kind)) or REGISTERED_TYPED.get((settings_type, "")))
     if key is not None:
         return key, None
     contract = _outside_contract(settings_type, kind)
@@ -94,6 +117,8 @@ def component(driver: Any, contract: Any = None, **options: Any) -> Any:
         key = contract.key
     else:
         key, contract = _detect(driver)
+    if key in REGISTERED:
+        return REGISTERED[key](driver=driver, **options)
     name = COMPONENT_CLASS.get(key)
     if name is not None:
         import robot_components  # noqa: PLC0415  WHY lazily: robot_components/__init__ imports this module
@@ -106,4 +131,4 @@ def component(driver: Any, contract: Any = None, **options: Any) -> Any:
     return part_component(driver, contract, **options)
 
 
-__all__ = ["COMPONENT_CLASS", "TYPED", "component", "contract_key"]
+__all__ = ["COMPONENT_CLASS", "REGISTERED", "REGISTERED_TYPED", "TYPED", "component", "contract_key", "register"]

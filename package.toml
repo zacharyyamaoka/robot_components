@@ -3,7 +3,7 @@
 # reads these; "Used by" is never written here, it is the reverse of other packages' built_on.
 schema = "package/1"
 name = "robot-components"
-one_line = "A robot part driver in -> a like_keras component on the standard robot ports out"
+one_line = "the registry of standard robot components (servo, cameras, conveyor, switch, can_bus) + the base to build your own"
 languages = ["python"]
 
 [links]

@@ -6,9 +6,9 @@ alike. The depth lives in docs/ (single source of truth); the docs home includes
 below verbatim (pymdownx.snippets), so they are written once. Headings are the package standard: keep them. -->
 
 <!-- --8<-- [start:overview] -->
-**A robot part driver in -> a like_keras component on the standard robot ports out**
+**the registry of standard robot components (servo, cameras, conveyor, switch, can_bus) + the base to build your own**
 
-The robotic system's like_keras components: RobotComponent, the base of every robot component (hardware or software) with one set of standard ports, PartComponent (a driver inside, reached only through its Protocol), and the Servo, Camera and RGBD camera components. Driver protocols are plain Python (stdlib + robot_msgs), so a driver never imports like_keras.
+The registry of standard robot components (servo, cameras, conveyor, switch, can_bus) + the base to build your own: component(driver) puts any driver inside its part type's like_keras component on one set of standard robot ports; RobotComponent and PartComponent are the base you subclass for a new one. Driver protocols are plain Python (stdlib + robot_msgs), so a driver never imports like_keras; the component ladder (C0 wraps, C1 ports, C2 RobotDx) proves each type.
 
 📖 **[Docs](https://zacharyyamaoka.github.io/robot_components/)** · [Gallery](https://zacharyyamaoka.github.io/robot_components/gallery/) · [Contract](https://zacharyyamaoka.github.io/robot_components/explanation/contract/) · [Decisions](https://zacharyyamaoka.github.io/robot_components/peps/)
 <!-- --8<-- [end:overview] -->
@@ -18,7 +18,7 @@ The robotic system's like_keras components: RobotComponent, the base of every ro
 <!-- --8<-- [start:install] -->
 ```bash
 pip install "robot-components @ git+https://github.com/zacharyyamaoka/robot_components"
-pip install robot-models-lib   # only for the quick start's reference driver (IdealServo)
+pip install "robot-drivers @ git+https://github.com/zacharyyamaoka/robot_drivers"   # only for the quick start's reference driver (IdealServo)
 ```
 <!-- --8<-- [end:install] -->
 
@@ -28,17 +28,21 @@ pip install robot-models-lib   # only for the quick start's reference driver (Id
 ```python
 import numpy as np
 from robot_msgs.control import ServoCommand
-from robot_models.interfaces import IdealServo   # any driver with the ServoDriver calls
+from robot_drivers import IdealServo   # any driver with the ServoDriver calls (plain Python, no like_keras)
 
-from robot_components import ServoComponent
+from robot_components import component
 
-servo = ServoComponent(driver=IdealServo("hinge"))
+servo = component(IdealServo("hinge"))   # the registry picks ServoComponent from the driver's settings type
 
 command = ServoCommand(name=("hinge",), position=np.array([0.05]))
 out = servo.update(set_state=command)
 
-print(out.current_state.position, out.status, out.diagnostics.level)
+print(type(servo).__name__, out.current_state.position, out.status, out.diagnostics.level)
 ```
+
+**Extend it:** subclass `PartComponent` (or `RobotComponent` for software), then `register("my_type", MyComponent,
+settings_type=MySettings)` or hand-wire `MyComponent(driver=...)` —
+[Write your own component](https://zacharyyamaoka.github.io/robot_components/how-to/write-your-own-component/).
 <!-- --8<-- [end:quickstart] -->
 
 ## Scope
@@ -46,6 +50,15 @@ print(out.current_state.position, out.status, out.diagnostics.level)
 <!-- --8<-- [start:scope] -->
 **In scope:**
 
+- **The registry** (`robot_components.registry`): `component(driver)` puts any driver inside its part type's component,
+  found from the driver's settings type and `kind` (servo, camera rgb / rgbd / hyperspectral, conveyor, switch/light,
+  can_bus: `COMPONENT_CLASS`; any other type: the generated wrapper `hardware.part_component`); `register(key, cls,
+  settings_type=...)` adds your own. robot_drivers and every driver package stay plain Python: this is the only layer
+  that knows like_keras (robot_drivers.component is a deprecated shim over it).
+- **The component ladder** (`robot_components.ladder`): C0 wraps, C1 ports (standard ports, set_config read back, a
+  utility answered, an actuator's set_state takes effect), C2 RobotDx (io-monitor reads it through its exposed like_keras
+  ports, every page field fills, a utility called through like_keras answers). `ComponentRulers` collects them per
+  component type. The driver ladder (robot_drivers D0-D3) ends at the Protocol; readiness as a component is judged here.
 - `RobotComponent(lk.Component)`: the base of every component of the robotic system, hardware or software, with one
   set of standard ports (in: `set_config`, `request`, `control`; out: `current_state`, `current_config`,
   `diagnostics`, `status`, `response`, `log`, `metrics`). like_keras's Component declares no port (its A75):
@@ -67,8 +80,9 @@ print(out.current_state.position, out.status, out.diagnostics.level)
 **Out of scope, and where to look instead:**
 
 - The component runtime itself (ports, systems, deployments): [like_keras](https://github.com/zacharyyamaoka/like_keras), domain-free.
-- The part types' models, outsides and reference drivers: [robot_models](https://github.com/zacharyyamaoka/robot_models).
-- Vendor drivers: driver_moteus, driver_realsense, driver_obsbot (each conforms to a protocol here without importing it).
+- The part types' models: [robot_models](https://github.com/zacharyyamaoka/robot_models). Their outsides (contracts),
+  the reference drivers and the driver ladder D0-D3: [robot_drivers](https://github.com/zacharyyamaoka/robot_drivers).
+- Vendor drivers: driver_moteus, driver_realsense, driver_obsbot, ... (each conforms to a protocol here without importing it).
 <!-- --8<-- [end:scope] -->
 
 ## Docs
@@ -110,7 +124,9 @@ One record per real decision, in [`docs/peps/`](docs/peps/) (newest first; all o
 
 <!-- --8<-- [start:used-by] -->
 <!-- package-graph:used-by — generated from the other packages' built_on by tools/package_graph.py; never hand-edit -->
-_No package under the scanned roots lists this one in its `built_on` yet._
+| Project | Uses it for |
+|---|---|
+| [robot-drivers](https://zacharyyamaoka.github.io/robot_drivers/) | the Protocol each driver satisfies (D3, driver_protocols.py loaded by path, no like_keras); the deprecated component shim (optional extra `component`) |
 <!-- /package-graph:used-by -->
 <!-- --8<-- [end:used-by] -->
 
