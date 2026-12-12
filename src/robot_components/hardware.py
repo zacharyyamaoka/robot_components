@@ -24,7 +24,7 @@ deal with communication and wiring."
 So, and nothing more:
 - **One component class per robot_models `Contract`**, generated from it (`part_class`). Its ports are the contract's
   surfaces: `read` (Out, the read type), `command` (In, actuators only; latest: the newest command is applied every
-  step, as a bus stream is), `settings` (Out, as they read back) and `configure` (In, a settings value: applied once),
+  step, as a bus stream is), `settings` (Out, as they read back) and `set_config` (In, a settings value: applied once; was `configure` until like_keras A88 reserved that name for its lifecycle hook),
   `diagnostics` (Out; `diagnostics.mode` is the part's `status()`, robot_msgs MODES), and the utilities as a request
   stream: `utility_request` (In, robot_msgs `CommandRequest`: `verb` = the utility's name, `args=(1.0,)` = a dry run) ->
   `utility_response` (Out, robot_msgs `UserResponse`: "done" with `utility_result(response)`, or "refused").
@@ -109,7 +109,9 @@ def _ports(read_type: Any, command_type: Any, settings_type: Any) -> dict[str, A
     if command_type:
         ports["command"] = In(command_type, optional=True)
     ports["settings"] = Out(settings_type)
-    ports["configure"] = In(settings_type, optional=True, fresh=True)
+    # WHY set_config, not configure: like_keras A88 (2026-12-12) reserves `configure` for its lifecycle hook, found by
+    # name; set_config is RobotComponent's own name for the same input (PEP 0006)
+    ports["set_config"] = In(settings_type, optional=True, fresh=True)
     ports["diagnostics"] = Out("std/DiagnosticRecord", monitor=True)  # the part's health (A75: its own port)
     ports["utility_request"] = In("interaction/CommandRequest", optional=True, fresh=True)
     ports["utility_response"] = Out("interaction/UserResponse")
@@ -179,7 +181,7 @@ class ContractPart(Component):
         request = inputs.get("utility_request")
         if request is not None:
             ran = self._run(request)
-        settings = _given(self._call("configure", part.configure, inputs.get("configure")))
+        settings = _given(self._call("set_config", part.configure, inputs.get("set_config")))
         command = inputs.get("command")
         if command is not None:
             self.__dict__["_lk_holding"] = None
@@ -190,7 +192,7 @@ class ContractPart(Component):
         reading = self._call("read", part.read)
         if reading is not _REFUSED:
             self.__dict__["_lk_reading"] = reading
-        if settings is None and (ran is not None or not self._lk_settled or inputs.get("configure") is not None):
+        if settings is None and (ran is not None or not self._lk_settled or inputs.get("set_config") is not None):
             settings = _given(self._call("settings", part.settings))  # a refused configure: what reads back now
         self.__dict__["_lk_settled"] = True
         return _given(reading), settings, part.diagnostics(), ran, None

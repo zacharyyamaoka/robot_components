@@ -492,3 +492,50 @@ def test_activity_is_the_standard_vocabulary():
     servo = pt.ServoComponent(driver=RecordingServo())
     with pytest.raises(ValueError, match="idle"):
         servo.set_activity("homing")
+
+
+class KeepStatus(lk.Component):
+    status = lk.In("std/ComponentStatus", queue=256)
+
+    def activate(self):
+        self.statuses = []
+
+    def forward(self, status):
+        self.statuses.append(status)
+
+
+class KeepRecords(lk.Component):
+    diagnostics = lk.In("std/DiagnosticRecord", queue=256)
+
+    def activate(self):
+        self.records = []
+
+    def forward(self, diagnostics):
+        self.records.append(diagnostics)
+
+
+def test_a_deactivated_component_still_says_where_it_is_and_keeps_its_heartbeat():
+    """like_keras A88: forward stops while inactive, runtime_report keeps coming ~1 Hz; the machine steps there on the
+    lifecycle row, so status reads inactive / maintenance.inactive and the record keeps beating in that mode."""
+    import time
+
+    with lk.System(f"cell_{uuid.uuid4().hex[:8]}") as cell:
+        servo, keep, beats = pt.ServoComponent(driver=RecordingServo()), KeepStatus(), KeepRecords()
+        keep(status=servo.status)
+        beats(diagnostics=servo.diagnostics)
+    deployment = lk.Deployment(cell)
+    deployment.place(cell.servo, hz=50)
+    deployment.place(cell.keep, cell.beats, hz=200)
+    deployment.start()
+    try:
+        time.sleep(1.5)
+        assert keep.statuses and keep.statuses[-1].where == "active / operational.ready / idle", keep.statuses
+        deployment.lifecycle.set(cell.servo, "deactivate")
+        time.sleep(2.5)
+        assert keep.statuses[-1].where == "inactive / maintenance.inactive / idle", [s.where for s in keep.statuses]
+        assert beats.records[-1].mode == "maintenance", "the heartbeat keeps beating, in the machine's mode"
+        deployment.lifecycle.set(cell.servo, "activate")
+        time.sleep(1.5)
+        assert keep.statuses[-1].where == "active / operational.ready / idle", [s.where for s in keep.statuses]
+    finally:
+        deployment.stop()

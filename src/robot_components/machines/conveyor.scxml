@@ -19,10 +19,20 @@
     <data id="error" expr="False"/>                 <!-- the core raised this step (a part: its driver's read()) -->
     <data id="diagnostics_level" expr="'unknown'"/> <!-- the newest DiagnosticRecord's level -->
     <data id="control_enabled" expr="True"/>        <!-- the `control` input, as held -->
+    <data id="lifecycle" expr="'active'"/>          <!-- like_keras A88: the runtime's lifecycle state -->
     <!-- conveyor inputs -->
     <data id="moving" expr="False"/>              <!-- the belt speed read back is not zero -->
   </datamodel>
   <state id="part" initial="initialization">
+    <!-- lifecycle 1. WHY outer first (Zach 12-12: "Lifecycle outer"; like_keras A88): what the runtime did to the
+         component outranks anything the part says; nothing below runs on a component that is not active. -->
+    <transition event="tick" cond="lifecycle == 'finalized'" target="finalized"/>
+    <!-- lifecycle 2. WHY offline: a fault the component's on_error is still deciding about; recovering is a restart. -->
+    <transition event="tick" cond="lifecycle == 'error_processing'" target="error_processing"/>
+    <!-- lifecycle 3. WHY initialization, not offline: not configured yet (or cleaned up) is not gone (agreed with A88). -->
+    <transition event="tick" cond="lifecycle == 'unconfigured'" target="unconfigured"/>
+    <!-- lifecycle 4. WHY maintenance: configured but paused on purpose (A88, DroneCAN's maintenance). -->
+    <transition event="tick" cond="lifecycle == 'inactive'" target="inactive"/>
     <!-- part 1. WHY: a status() that raises, or answers outside std.MODES, is a part nobody can reach (PEP 0003 row 1). -->
     <transition event="tick" cond="not driver_answered" target="unreachable"/>
     <!-- part 2. WHY: the driver is the authority on whether its device answers. -->
@@ -47,6 +57,8 @@
     <transition event="tick" target="stopped"/>
 
     <state id="initialization" initial="awaiting_diagnostics">
+
+      <state id="unconfigured"/>
       <state id="starting"/>
       <state id="restarting"/>
       <state id="awaiting_diagnostics"/>
@@ -56,6 +68,7 @@
       <state id="stopped"/>
     </state>
     <state id="maintenance" initial="disabled">
+      <state id="inactive"/>
       <state id="disabled"/>
       <state id="serviced"/>
     </state>
@@ -63,6 +76,8 @@
       <state id="updating"/>
     </state>
     <state id="offline" initial="unreachable">
+      <state id="finalized"/>
+      <state id="error_processing"/>
       <state id="unreachable"/>
       <state id="read_failed"/>
     </state>

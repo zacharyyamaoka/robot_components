@@ -256,7 +256,7 @@ class Driver(lk.Component):
 
 class Tuner(lk.Component):
     settings = lk.In(CameraConfig, fresh=True)
-    configure = lk.Out(CameraConfig)
+    new_config = lk.Out(CameraConfig)  # WHY not `configure`: like_keras A88 reserves it for the lifecycle hook
 
     def activate(self):
         self.seen, self.sent = [], False
@@ -275,7 +275,7 @@ def script(hw):
         driver, tuner = Driver(), Tuner()
         j1_out = hw.arm.j1(command=driver.command, utility_request=driver.request)
         driver(joint_state=j1_out.read, response=j1_out.utility_response)
-        camera_out = hw.front_camera(configure=tuner.configure)
+        camera_out = hw.front_camera(set_config=tuner.new_config)
         tuner(settings=camera_out.settings)
     deployment = lk.Deployment(cell)
     deployment.place(cell.driver, cell.tuner, hz=50)

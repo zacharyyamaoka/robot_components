@@ -57,18 +57,20 @@ def machine(name: str | Path) -> Machine:
 
 
 def part_inputs(*, error: bool = False, diagnostics_level: str = "unknown", control_enabled: bool = True,
-                driver_status: str | None = None) -> dict[str, Any]:
+                driver_status: str | None = None, lifecycle: str = "active") -> dict[str, Any]:
     """The inputs every part machine reads, from what the component has this step:
 
     - `error`: the core raised this step (a part: its driver's `read()`);
     - `diagnostics_level`: the newest DiagnosticRecord's level (`"unknown"` before the first evaluation);
     - `control_enabled`: the `control` input, as held (True unless a False arrived);
-    - `driver_status`: what the driver's `status()` said, or None when it raised."""
+    - `driver_status`: what the driver's `status()` said, or None when it raised;
+    - `lifecycle`: like_keras A88's lifecycle state (`"active"` while the component steps)."""
     # WHY driver_answered is computed here, not in the SCXML: the engine's safe expression language has no `not in`,
     # and "is it one of MODES" is a fact about robot_msgs, not a row of the table.
     answered = driver_status is not None and driver_status in MODES
     return {"driver_answered": answered, "driver_status": driver_status if answered else "offline",
-            "error": bool(error), "diagnostics_level": diagnostics_level, "control_enabled": bool(control_enabled)}
+            "error": bool(error), "diagnostics_level": diagnostics_level, "control_enabled": bool(control_enabled),
+            "lifecycle": str(lifecycle)}
 
 
 def step(machine: Machine, sm_state: str, inputs: Mapping[str, Any]) -> tuple[str, str]:

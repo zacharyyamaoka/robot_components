@@ -124,3 +124,20 @@ def test_the_robot_is_as_ready_as_its_least_ready_part():
     assert step(robot, "busy", robot_inputs(faulted, homed=True)) == ("part_in_maintenance", "maintenance")
     gone = {**faulted, "cam": "offline"}
     assert step(robot, "busy", robot_inputs(gone, homed=True)) == ("part_offline", "offline")
+
+
+LIFECYCLE_LEAVES = {"finalized": ("finalized", "offline"), "error_processing": ("error_processing", "offline"),
+                    "unconfigured": ("unconfigured", "initialization"), "inactive": ("inactive", "maintenance")}
+
+
+@pytest.mark.parametrize("name", PART_MACHINES)
+def test_the_lifecycle_is_the_outer_level_and_outranks_every_part_row(name):
+    """Zach, 2026-12-12: "Lifecycle outer / mode/readiness / Activity". like_keras A88's lifecycle, agreed with that
+    lane: unconfigured -> initialization, inactive -> maintenance, finalized / error_processing -> offline."""
+    loaded = machine(name)
+    for lifecycle, expected in LIFECYCLE_LEAVES.items():
+        for prev, kwargs in every_part_input():
+            assert step(loaded, prev, part_inputs(**kwargs, lifecycle=lifecycle)) == expected, (name, lifecycle, prev)
+    ok = part_inputs(driver_status="operational", diagnostics_level="ok")
+    assert step(loaded, "inactive", ok)[1] == "operational", "activated again: back to work"
+    assert step(loaded, "finalized", ok) == ("restarting", "initialization"), "back from offline is a restart"

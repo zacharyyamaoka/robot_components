@@ -47,8 +47,12 @@ key values in `header.meta`. `where` reads it as one line: `active / operational
   `interrupted: <mode>.<leaf>`.
 - Lazy: sent when anything but the stamp changed, or on `get_status`. The ~1 Hz DiagnosticRecord keeps carrying the
   mode as the heartbeat.
-- `lifecycle` is `active` from `forward` (it only runs while active). The inactive / unconfigured projection comes
-  from runtime_report once like_keras A88 lands (agreed with that lane 12-12).
+- `lifecycle` is `active` from `forward` (it only runs while active). While like_keras A88 holds a component in
+  another state, `runtime_report` (still ~1 Hz) steps the machine with the `lifecycle` input. Its rows come first in
+  every part machine: unconfigured -> initialization.unconfigured, inactive -> maintenance.inactive, finalized /
+  error_processing -> offline.<same>. The 1 Hz record keeps beating in that mode (agreed with the A88 lane 12-12).
+- A88 reserves `configure` as a hook name, so the hardware tree's settings input is now `set_config` (like_keras's
+  `set` verb follows, like_keras fb7bff5).
 
 ## Consequences
 

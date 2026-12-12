@@ -112,7 +112,7 @@ def test_one_component_class_per_contract_with_the_contracts_surfaces_as_ports()
         expected = {
             "read": (True, type_name(contract.read_type)),
             "settings": (True, type_name(contract.settings_type)),
-            "configure": (False, type_name(contract.settings_type)),
+            "set_config": (False, type_name(contract.settings_type)),
             "diagnostics": (True, "std/DiagnosticRecord"),
             "utility_request": (False, "interaction/CommandRequest"),
             "utility_response": (True, "interaction/UserResponse"),
@@ -120,15 +120,15 @@ def test_one_component_class_per_contract_with_the_contracts_surfaces_as_ports()
         if contract.command_type is not None:
             expected["command"] = (False, type_name(contract.command_type))
         assert ports == expected, key
-        for name in ("configure", "utility_request", *(("command",) if contract.command_type else ())):
+        for name in ("set_config", "utility_request", *(("command",) if contract.command_type else ())):
             assert cls._lk_ports[name].optional, f"{key}.{name}: a part nobody drives still steps"
-        assert cls._lk_ports["configure"].fresh and cls._lk_ports["utility_request"].fresh, "one request, one call"
+        assert cls._lk_ports["set_config"].fresh and cls._lk_ports["utility_request"].fresh, "one request, one call"
         assert not cls._lk_ports.get("command") or not cls._lk_ports["command"].fresh, "a command is a held stream"
 
 
 def test_a_sensor_has_no_command_port():
     camera = lkp.part_class(rm.CAMERA_RGB)
-    assert "command" not in camera._lk_ports and "configure" in camera._lk_ports
+    assert "command" not in camera._lk_ports and "set_config" in camera._lk_ports
 
 
 # ---------------------------------------------------------------------------------------------------- zero part logic
@@ -200,7 +200,7 @@ def test_every_output_is_the_parts_own_answer_untouched():
     assert ("command", (command,), {}) in spy.calls and out.read is spy.last_read and out.diagnostics is spy.last_diag
     assert out.settings is spy.last_settings, "the first step publishes the settings as they read"
     changes = ServoConfig(max_effort=2.0)
-    out = leaf.update(configure=changes)
+    out = leaf.update(set_config=changes)
     assert ("configure", (changes,), {}) in spy.calls and out.settings is spy.last_settings
     assert out.settings.max_effort == 2.0
     out = leaf.update()
@@ -335,7 +335,7 @@ class Tuner(lk.Component):
     """Sets the camera's exposure once and keeps the settings it reads back."""
 
     settings = lk.In(CameraConfig, fresh=True)
-    configure = lk.Out(CameraConfig)
+    new_config = lk.Out(CameraConfig)  # WHY not `configure`: like_keras A88 reserves it for the lifecycle hook
 
     def activate(self):
         self.seen, self.sent = [], False
@@ -355,7 +355,7 @@ def script(hw, seconds: float = 1.5):
         driver, tuner = Driver(), Tuner()
         j1_out = hw.arm.j1(command=driver.command, utility_request=driver.request)  # a part, called like a component
         driver(joint_state=j1_out.read, response=j1_out.utility_response)
-        camera_out = hw.front_camera(configure=tuner.configure)
+        camera_out = hw.front_camera(set_config=tuner.new_config)
         tuner(settings=camera_out.settings)
     dep = lk.Deployment(cell)
     dep.place(cell.driver, cell.tuner, hz=50)
@@ -381,7 +381,7 @@ def test_a_part_and_a_subtree_wire_inside_a_larger_system_like_any_component():
         arm_out = hw.arm(j1__command=driver.command, j1__utility_request=driver.request)  # a subtree, called
         driver(joint_state=arm_out.j1__read, response=hw.arm.j1.utility_response)  # or the part's port, addressed
         tuner(settings=hw.front_camera.settings)
-        hw.front_camera(configure=tuner.configure)
+        hw.front_camera(set_config=tuner.new_config)
     assert cell.hw is hw and hw._lk.parent is cell
     dep = lk.Deployment(cell)
     dep.place(cell.driver, cell.tuner, hz=50)

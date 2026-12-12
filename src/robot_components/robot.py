@@ -322,7 +322,18 @@ class RobotComponent(Component):
         steps = report.numbers.get("steps", 0.0)
         idle = steps == self.__dict__.get("_rc_steps")
         self.__dict__["_rc_steps"] = steps
-        if report.mode == "operational" and (report.error or idle) and self.state.diagnostics is not None:
+        lifecycle = getattr(report, "lifecycle", "active")
+        if lifecycle != "active":
+            # WHY here (like_keras A88): forward does not run while a component is not active, but runtime_report still
+            # comes about once a second, so the machine steps here on the lifecycle row alone (it outranks every other
+            # row) and the 1 Hz record keeps the heartbeat, in the machine's mode, not the runtime's.
+            status = self._advance(self._machine_inputs(lifecycle=lifecycle), publish=set())
+            if status is not None:
+                self.send("status", status)
+            if self.state.diagnostics is not None:  # rolled up as ever: an Exception held stays the answer
+                self.state.diagnostics = dataclasses.replace(self.state.diagnostics, mode=self.state.status)
+                self.send("diagnostics", self._rolled(self.state.diagnostics, stamp=report.now))
+        elif report.mode == "operational" and (report.error or idle) and self.state.diagnostics is not None:
             self.send("diagnostics", self._rolled(self.state.diagnostics, stamp=report.now))
 
     def forward_raised(self, error: BaseException) -> None:
@@ -575,27 +586,36 @@ class RobotComponent(Component):
         """The State Machine box's shell: give the machine its context, keep its state in `state.sm_state`, and
         publish `status` (a ComponentStatus: lifecycle / mode.leaf / activity) lazily: only when where the component is
         changed, or when a get_status asked for it."""
+        driver_status, raised = self._call("status", self.read_status, refusal=False)
+        # WHY "active", not self.lifecycle: a step only runs while active (like_keras A88), and a component stepped by
+        # hand (update(), no deployment) still reads "unconfigured" there
+        return self._advance(self._machine_inputs(error=error is not None, diagnostics_level=level,
+                                                  driver_status=None if raised is not None else driver_status,
+                                                  lifecycle="active"), publish=publish)
+
+    def _machine_inputs(self, **part: Any) -> dict[str, Any]:
+        from robot_components.status import part_inputs
+
+        return {**part_inputs(control_enabled=self.state.control_enabled, **part), **self.machine_inputs()}
+
+    def _advance(self, inputs: dict[str, Any], *, publish: set[str]) -> Any:
+        """One machine step from `state.sm_state`; the ComponentStatus to publish, or None (lazy)."""
         # WHY imported here (like_keras A75): the status machine needs python-statemachine, and importing this package
         # must not (the hardware tree, robot_components.hardware, is used where it is not installed)
-        from robot_components.status import machine, part_inputs, step
+        from robot_components.status import machine, step
 
-        driver_status, raised = self._call("status", self.read_status, refusal=False)
-        inputs = part_inputs(error=error is not None, diagnostics_level=level,
-                             control_enabled=self.state.control_enabled,
-                             driver_status=None if raised is not None else driver_status)
-        sm_state, status = step(machine(self.machine), self.state.sm_state or self.state.status,
-                                {**inputs, **self.machine_inputs()})
+        sm_state, status = step(machine(self.machine), self.state.sm_state or self.state.status, inputs)
         self.state.sm_state, self.state.status = sm_state, status
-        message = self._component_status()
+        message = self._component_status(inputs.get("lifecycle", "active"))
         where = json.dumps(_where(message))
         if where != self.state.published or "status" in publish:
             self.state.published = where
             return message
         return None
 
-    def _component_status(self) -> Any:
-        """Where the component is now, outer to inner. Lifecycle is ``active``: forward only runs while active (like_keras
-        A88); the inactive projection comes from runtime_report once A88 lands."""
+    def _component_status(self, lifecycle: str) -> Any:
+        """Where the component is now, outer to inner. From forward the lifecycle is ``active`` (forward only runs while
+        active); from runtime_report it is whatever like_keras A88 says (inactive, unconfigured, ...)."""
         from robot_msgs.std import ComponentStatus, Header
 
         state = self.state
@@ -604,7 +624,7 @@ class RobotComponent(Component):
         mode = state.status or "initialization"
         leaf = state.sm_state if state.sm_state and state.sm_state != mode else ""
         return ComponentStatus(header=Header(stamp=self.dx_clock(), meta=state.activity_values),
-                               path=self.diagnostic_path(), lifecycle="active", mode=mode, leaf=leaf,
+                               path=self.diagnostic_path(), lifecycle=lifecycle, mode=mode, leaf=leaf,
                                activity=state.activity, code=state.activity_code, message=state.activity_message)
 
     def _expected_period(self) -> float:
