@@ -1239,7 +1239,7 @@ wheels = [
 
 [[package]]
 name = "robot-components"
-version = "1.0.0"
+version = "1.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "like-keras" },
@@ -1365,10 +1365,9 @@ provides-extras = ["component"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "like-keras", extras = ["rerun", "foxglove"], editable = "/home/bam/like_keras" },
+    { name = "like-keras", extras = ["rerun", "foxglove", "dora"], editable = "/home/bam/like_keras" },
     { name = "pytest", specifier = ">=8" },
     { name = "pyyaml", specifier = ">=6" },
-    { name = "robot-component-viz", editable = "/home/bam/robot_component_viz" },
     { name = "robot-components", editable = "/home/bam/robot_components" },
     { name = "robot-models-lib", extras = ["mujoco"], editable = "/home/bam/robot_models" },
 ]
@@ -1382,6 +1381,7 @@ docs = [
     { name = "mkdocstrings", extras = ["python"], specifier = ">=0.29" },
     { name = "pillow", specifier = ">=11" },
 ]
+viewers = [{ name = "robot-component-viz", editable = "/home/bam/robot_component_viz" }]
 
 [[package]]
 name = "robot-metrics"

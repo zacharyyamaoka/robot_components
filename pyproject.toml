@@ -1,6 +1,6 @@
 [project]
 name = "robot-components"
-version = "1.0.0"
+version = "1.1.0"
 description = "the registry of standard robot components (servo, cameras, conveyor, switch, can_bus) + the base to build your own"
 readme = "README.md"  # WHY not ../README.md: hatchling refuses a readme outside the project; this one points up
 license = "MIT"
