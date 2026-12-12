@@ -24,6 +24,7 @@ nav:
       - Prove a driver's config: how-to/prove-a-driver-s-config.md
   - Reference:
       - reference/index.md
+      - Port API v1: reference/api.md
       - Registry: reference/registry.md
       - Component ladder: reference/ladder.md
   - Explanation:

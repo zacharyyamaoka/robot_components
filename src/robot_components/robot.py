@@ -212,6 +212,16 @@ class RobotComponent(Component):
         changed this step."""
         raise NotImplementedError(f"{type(self).__name__}.step")
 
+    def __getattr__(self, name: str):
+        # WHY (PEP 0013, port API v1): an alias of a port (`servo.dx`, `part.read`) is the same port, so code written
+        # against either name wires. Only names absent from the class reach here, so no member is shadowed.
+        if not name.startswith("_"):
+            from robot_components.api import resolve
+            port = resolve(name, type(self)._lk_ports)
+            if port is not None and port != name:
+                return getattr(self, port)
+        return super().__getattr__(name)
+
     def read_config(self) -> Any:
         """Its config now. A software component's is its Config."""
         return self.config

@@ -385,6 +385,10 @@ class PartView:
         ins, outs = self._names()
         if name in ins or name in outs:
             return self._ref(name)
+        from robot_components.api import resolve  # WHY: an alias names the same port (PEP 0013, port API v1)
+        port = resolve(name, (*ins, *outs))
+        if port is not None:
+            return self._ref(port)
         raise AttributeError(f"{path(node)} has no part or port {name!r}; its inputs: {', '.join(ins) or 'none'}; its "
                              f"outputs: {', '.join(outs) or 'none'}")
 
