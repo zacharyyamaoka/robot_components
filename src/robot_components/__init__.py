@@ -60,6 +60,7 @@ from robot_components.robot import (
     Finding,
     RobotComponent,
 )
+from robot_components.lifecycle_bridge import LifecycleBridge
 from robot_components.ready import ReadySignal
 from robot_components.servo import ServoComponent
 from robot_components.switch import SwitchComponent
@@ -79,7 +80,7 @@ def __getattr__(name: str):
 
 __all__ = ["ACTUATOR_INPUTS", "COMPONENT_CLASS", "component", "register", "GETS", "STANDARD_INPUTS", "STANDARD_OUTPUTS", "CameraComponent", "CameraDiagnostics",
            "CameraDriver", "CanBusComponent", "CanBusDiagnostics", "CanBusDriver", "ConveyorComponent", "ConveyorDiagnostics", "ConveyorDriver", "Diagnostics", "Finding",
-           "HyperspectralCameraComponent", "HyperspectralCameraDiagnostics", "PartComponent", "PartDriver",
+           "HyperspectralCameraComponent", "HyperspectralCameraDiagnostics", "LifecycleBridge", "PartComponent", "PartDriver",
            "ReadySignal", "RgbdCameraComponent",
            "RgbdCameraDiagnostics", "RobotComponent", "ServoComponent", "ServoDiagnostics", "ServoDriver", "SwitchComponent", "SwitchDiagnostics", "SwitchDriver", "diagnose",
            "initial_state", "missing_calls", "observe", "transition"]
