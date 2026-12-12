@@ -20,15 +20,13 @@ How each kind is applied, and WHY:
 - **component** (configure / activate / deactivate / cleanup / shutdown): `set` is called inside this step. A88 lands a
   transition asked from inside a step at that step's boundary (under lockstep too, so a sim run stays
   deterministic); an illegal edge or an unknown path is refused at once. The answer goes out at the bridge's NEXT
-  step, after reading the state the target actually reached: ``done`` if it got there, ``refused`` if it did not (a
-  hook that raised at the boundary; A88 logs its reason on the deployment's log).
-- **manager** (startup / pause / resume / reset / shutdown): run off the step, on one worker thread, and answered at
-  the first step after it returns. WHY not inside the step: an A88 manager verb is a sequence of `set` calls that
-  reads each member's state between them (startup = configure all, then activate all); inside a step every `set` is
-  deferred to the boundary, so the sequence would read states that have not changed yet (startup refuses, reset
-  only pauses). From another thread each `set` waits for its member's group between two steps, which is A88's
-  intended use, and the manager's own roll-back holds. The price: under lockstep the step a manager verb lands at
-  depends on thread timing. A step-safe manager verb is a like_keras gap (PEP 0010, "What like_keras is missing").
+  step, after reading the state the target actually reached: ``done`` if it got there, ``refused`` with A88's own
+  reason if it did not (`lifecycle.refusal(target)`: a hook that raised at the boundary, its error quoted).
+- **manager** (startup / pause / resume / reset / shutdown): also called inside this step. like_keras runs a manager
+  verb asked there WHOLE at that step's boundary (every transition at once, in Nav2 order, with its roll-back), so
+  it is answered at the NEXT step too, from `lifecycle.refusal(manager)`: None is ``done``, else ``refused`` with its
+  reason. Under lockstep the answer comes at the same step every run. (Before like_keras closed PEP 0010's gaps 2-3,
+  2026-12-12, the bridge ran manager verbs on a worker thread, whose landing step depended on thread timing.)
 
 One answer per request: a request is its `request_id`, so a sender that repeats the same request (a tree leaf ticking
 while it waits) is answered once. The answer is the final word only, ``done`` or ``refused`` (ROS ChangeState's one
@@ -42,7 +40,6 @@ part type; it is wiring infrastructure. WHY the ports are `lifecycle_request` / 
 from __future__ import annotations
 
 import collections
-import concurrent.futures
 from typing import Any
 
 from like_keras.component import Component, In, Out
@@ -58,13 +55,11 @@ REMEMBERED_IDS = 256
 def lifecycle_of(component: Component) -> Any:
     """The running deployment's `deployment.lifecycle` (like_keras.managed.Lifecycle) for `component`, else None.
 
-    WHY through `_lk.live._deployment` (PEP 0010, "What like_keras is missing"): like_keras gives a running component
-    its Deployment's `live` (A56, `ComponentState.live`) but no public way to its `lifecycle` (A88). This is the
-    narrowest existing seam; it moves to a public one (`Live.lifecycle` or `ComponentState.lifecycle_api`) when
-    like_keras adds it, and only this function changes."""
+    WHY `_lk.live.lifecycle`: like_keras gives a running component its Deployment's `live` (A56,
+    `ComponentState.live`), and `Live.lifecycle` is that Deployment's `lifecycle` (A88, public since PEP 0010's gap 1
+    was closed in like_keras, 2026-12-12). Outside a running deployment `live` is None."""
     live = getattr(component._lk, "live", None)
-    deployment = getattr(live, "_deployment", None)
-    return getattr(deployment, "lifecycle", None)
+    return None if live is None else live.lifecycle
 
 
 class LifecycleBridge(Component):
@@ -76,18 +71,11 @@ class LifecycleBridge(Component):
     def _reset(self) -> None:
         self._seen: collections.OrderedDict[str, None] = collections.OrderedDict()
         self._landing: list[tuple[Any, str]] = []  # (component request, the state it should reach), asked last step
-        self._running: list[tuple[Any, concurrent.futures.Future]] = []  # manager requests on the worker
+        self._managing: list[tuple[Any, Any]] = []  # (manager request, its manager), asked last step
         self._answers: collections.deque[UserResponse] = collections.deque()
-        self._worker: concurrent.futures.ThreadPoolExecutor | None = None
 
     def activate(self) -> None:
         self._reset()
-
-    def deactivate(self) -> None:
-        # WHY wait=False: a manager verb may be deactivating this very bridge; waiting for it here would deadlock
-        if self._worker is not None:
-            self._worker.shutdown(wait=False, cancel_futures=True)
-        self._worker = None
 
     def forward(self, lifecycle_request=None):
         lifecycle = lifecycle_of(self)
@@ -120,9 +108,12 @@ class LifecycleBridge(Component):
                 self._answer(request, REFUSED, f"no lifecycle manager {request.target!r}; this deployment's managers: "
                              f"{known}")
                 return
-            if self._worker is None:
-                self._worker = concurrent.futures.ThreadPoolExecutor(1, thread_name_prefix="lifecycle_bridge")
-            self._running.append((request, self._worker.submit(getattr(manager, request.verb))))
+            try:
+                getattr(manager, request.verb)()  # inside a step: like_keras runs it whole at this step's boundary
+            except LifecycleRefused as refused:  # outside a step (plain update() of a running deployment): at once
+                self._answer(request, REFUSED, str(refused), states=manager.states())
+                return
+            self._managing.append((request, manager))
             return
         try:
             expected = lifecycle.set(request.target, request.verb)
@@ -132,30 +123,33 @@ class LifecycleBridge(Component):
         self._landing.append((request, expected))
 
     def _settle(self, lifecycle: Any) -> None:
-        """Answer what finished since the last step: component transitions that landed at the boundary, manager verbs
-        the worker returned from."""
+        """Answer what landed at the last step's boundary: component transitions and manager verbs, each with A88's
+        own reason when it was refused there (`lifecycle.refusal`)."""
         landing, self._landing = self._landing, []
         for request, expected in landing:
             state = self._state(lifecycle, request.target)
             if state == expected:
                 self._answer(request, DONE, f"{request.target} is {state}", state=state)
-            else:
-                self._answer(request, REFUSED, f"{request.verb} {request.target} refused at the step boundary: it is "
-                             f"{state}, not {expected} (the reason is on the deployment's log)", state=state)
-        running = []
-        for request, future in self._running:
-            if not future.done():
-                running.append((request, future))
                 continue
-            manager = lifecycle.managers().get(request.target) if lifecycle is not None else None
-            states = manager.states() if manager is not None else {}
-            error = None if future.cancelled() else future.exception()
-            if future.cancelled() or error is not None:
-                why = "cancelled: the bridge was deactivated" if error is None else str(error)
-                self._answer(request, REFUSED, why, states=states)
+            refused = self._refusal(lifecycle, request.target)
+            why = str(refused) if refused is not None else f"it is {state}, not {expected}"
+            self._answer(request, REFUSED, f"{request.verb} {request.target} refused at the step boundary: {why}",
+                         state=state)
+        managing, self._managing = self._managing, []
+        for request, manager in managing:
+            refused = self._refusal(lifecycle, manager)
+            if refused is None:
+                self._answer(request, DONE, f"lifecycle manager {request.target}: {request.verb} done",
+                             states=manager.states())
             else:
-                self._answer(request, DONE, f"lifecycle manager {request.target}: {request.verb} done", states=states)
-        self._running = running
+                self._answer(request, REFUSED, str(refused), states=manager.states())
+
+    @staticmethod
+    def _refusal(lifecycle: Any, asked: Any) -> Any:
+        try:
+            return lifecycle.refusal(asked)
+        except Exception:  # an unknown path: nothing was asked of it
+            return None
 
     @staticmethod
     def _state(lifecycle: Any, target: str) -> str | None:

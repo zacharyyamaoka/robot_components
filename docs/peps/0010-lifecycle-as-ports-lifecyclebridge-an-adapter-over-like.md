@@ -50,16 +50,25 @@ does. we keep our fundamental classes pure"; "so yes I agree with 1 and 3".)
   `X_request` / `X_response` so like_keras A74's `lk call` pairs them and matches by id unchanged.
 - **A component verb** is `deployment.lifecycle.set(target, verb)` called inside the bridge's step; A88 lands it at
   that step's boundary (deterministic under lockstep). Answered at the bridge's next step from the state actually
-  reached: `done`, or `refused` if a hook raised at the boundary. An illegal edge or unknown path is refused at once
-  with A88's own text.
-- **A manager verb** is the deployment's own manager's method, run on one worker thread off the step and answered at
-  the first step after it returns (see "What like_keras is missing").
+  reached: `done`, or `refused` with A88's reason (`lifecycle.refusal(target)`) if a hook raised at the boundary. An
+  illegal edge or unknown path is refused at once with A88's own text.
+- **A manager verb** is the deployment's own manager's method, also called inside the bridge's step; like_keras runs it
+  whole at that step's boundary (Nav2 order, its roll-back), so it is answered at the next step from
+  `lifecycle.refusal(manager)`, at the same step every run under lockstep. (It ran on a worker thread until like_keras
+  closed gaps 1-3 below, 2026-12-12.)
 - One answer per `request_id` (a tree leaf that repeats its request while it waits is answered once); the final word
   only (`done` / `refused`), one answer per step, oldest first.
 
 The bridge keeps no lifecycle state, has no transition table and calls no hook.
 
-## What like_keras is missing (reported, not worked around in like_keras)
+## What like_keras was missing (reported, not worked around in like_keras)
+
+**Closed 2026-12-12** by like_keras lane `lifecycle-gaps` (CONTRACT §15 A88, "Gaps closed"): 1 → `Live.lifecycle`
+(`lifecycle_of` reads `component._lk.live.lifecycle`); 2 → a manager verb asked inside a step lands whole at the
+boundary (the bridge dropped its worker thread); 3 → `deployment.lifecycle.refusal(component | manager)` (the bridge
+quotes it); 4 → transitions reach dora node processes (A88's dora follow-up) and `lk lifecycle` works on dora, but a
+bridge running inside a dora node process still has no `live`, so it refuses there. Evidence:
+`tests/test_lifecycle_bridge_in_step.py`. As reported:
 
 1. **No public way from a running component to `deployment.lifecycle`.** A component gets its Deployment's `live`
    (`ComponentState.live`, A56) but `Live` keeps the deployment private. The bridge uses the narrowest existing seam,
