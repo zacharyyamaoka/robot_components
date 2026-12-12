@@ -55,6 +55,7 @@ import keyword
 from typing import Any
 
 from like_keras.component import In, Out, path
+from like_keras.config import live
 
 try:
     from like_keras.view import View, Views
@@ -93,11 +94,11 @@ class ServoBusComponent(PartComponent):
         """Each channel's diagnostics spec (one ServoDiagnostics, judged per channel) and when a silent board is
         NotHeard."""
 
-        dx: ServoDiagnostics = ServoDiagnostics()
+        dx: ServoDiagnostics = live(ServoDiagnostics())
         # WHY 10 exchanges (0.1 s at the owner's 100 Hz): one lost reply is a blip the next exchange repairs
         # (RealMoteusServoPart's "skipped to the next cycle"); ten in a row is a board that is gone, well inside the
         # boards' 0.25 s watchdog
-        not_heard_after: int = 10
+        not_heard_after: int = live(10)  # read every exchange
 
     @dataclasses.dataclass
     class State(PartComponent.State):

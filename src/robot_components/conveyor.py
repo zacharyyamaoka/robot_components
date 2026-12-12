@@ -30,6 +30,7 @@ import dataclasses
 from typing import Any
 
 from like_keras.component import In, Out
+from like_keras.config import live
 
 from robot_components.diagnostics import ConveyorDiagnostics
 from robot_components.driver_protocols import ConveyorDriver
@@ -45,7 +46,7 @@ class ConveyorComponent(PartComponent):
     class Config(PartComponent.Config):
         """The diagnostics' spec and thresholds (the component's, never the driver's)."""
 
-        dx: ConveyorDiagnostics = ConveyorDiagnostics()
+        dx: ConveyorDiagnostics = live(ConveyorDiagnostics())
 
     set_state = In("control/ServoCommand", optional=True)
     current_state = Out("sensor/JointState")

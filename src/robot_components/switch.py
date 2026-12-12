@@ -31,6 +31,7 @@ import dataclasses
 from typing import Any
 
 from like_keras.component import In, Out
+from like_keras.config import live
 
 from robot_components.diagnostics import SwitchDiagnostics
 from robot_components.driver_protocols import SwitchDriver
@@ -46,7 +47,7 @@ class SwitchComponent(PartComponent):
     class Config(PartComponent.Config):
         """The diagnostics' spec and thresholds (the component's, never the driver's)."""
 
-        dx: SwitchDiagnostics = SwitchDiagnostics()
+        dx: SwitchDiagnostics = live(SwitchDiagnostics())
 
     @dataclasses.dataclass
     class State(PartComponent.State):

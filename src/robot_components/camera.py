@@ -26,6 +26,7 @@ import dataclasses
 from typing import Any
 
 from like_keras.component import In, Out
+from like_keras.config import live
 
 from robot_components.diagnostics import CameraDiagnostics, HyperspectralCameraDiagnostics, RgbdCameraDiagnostics
 from robot_components.driver_protocols import CameraDriver
@@ -42,7 +43,7 @@ class CameraComponent(PartComponent):
 
     @dataclasses.dataclass(frozen=True)
     class Config(PartComponent.Config):
-        dx: CameraDiagnostics = CameraDiagnostics()
+        dx: CameraDiagnostics = live(CameraDiagnostics())
 
     @dataclasses.dataclass
     class State(PartComponent.State):
@@ -121,7 +122,7 @@ class RgbdCameraComponent(CameraComponent):
 
     @dataclasses.dataclass(frozen=True)
     class Config(CameraComponent.Config):
-        dx: RgbdCameraDiagnostics = RgbdCameraDiagnostics()
+        dx: RgbdCameraDiagnostics = live(RgbdCameraDiagnostics())
 
     depth = Out("sensor/Image")
 
@@ -183,7 +184,7 @@ class HyperspectralCameraComponent(CameraComponent):
 
     @dataclasses.dataclass(frozen=True)
     class Config(CameraComponent.Config):
-        dx: HyperspectralCameraDiagnostics = HyperspectralCameraDiagnostics()
+        dx: HyperspectralCameraDiagnostics = live(HyperspectralCameraDiagnostics())
 
     current_state = Out(object)
 

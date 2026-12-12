@@ -19,6 +19,7 @@ import dataclasses
 from typing import Any
 
 from like_keras.component import In, Out
+from like_keras.config import live
 
 from robot_components.diagnostics import ServoDiagnostics
 from robot_components.driver_protocols import ServoDriver
@@ -34,7 +35,7 @@ class ServoComponent(PartComponent):
     class Config(PartComponent.Config):
         """The diagnostics' spec and thresholds (the component's, never the driver's)."""
 
-        dx: ServoDiagnostics = ServoDiagnostics()
+        dx: ServoDiagnostics = live(ServoDiagnostics())
 
     set_state = In("control/ServoCommand", optional=True)
     set_config = In("control/ServoConfig", optional=True, fresh=True)

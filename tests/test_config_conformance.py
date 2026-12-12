@@ -1,5 +1,5 @@
 """Acceptance: every component in the registry passes like_keras's config conformance kit, on its sim driver
-(like_keras CONTRACT §15 A95), and the set_config port judges a change with like_keras's own judge.
+(like_keras CONTRACT §15 A97), and the set_config port judges a change with like_keras's own judge.
 
 Written before the build (2026-12-12). Zach, 2026-12-12: "the mechanisms itself we can kinda like get working in like
 keras and then in robot components, each component should be tested to make sure like their config stuff works".
@@ -22,18 +22,23 @@ import dataclasses
 import importlib.util
 import json
 import os
+import pathlib
+import sys
 import uuid
 
 import pytest
 
 os.environ.setdefault("BAM_LANE_NO_DEVICES", "1")
+SOURCE = pathlib.Path(os.environ.get("DRIVER_MOTEUS_SRC", pathlib.Path.home() / "driver_moteus")) / "src"
+if SOURCE.is_dir() and str(SOURCE) not in sys.path:  # as tests/test_servo_bus.py finds the twin
+    sys.path.insert(0, str(SOURCE))
 
-import robot_drivers as rd  # noqa: E402
-from like_keras.config import ConfigUpdate  # noqa: E402
-from like_keras.testing import ConfigConformance  # noqa: E402
-from robot_msgs.sensor import CameraConfig  # noqa: E402
+import robot_drivers as rd
+from like_keras.config import ConfigUpdate
+from like_keras.testing import ConfigConformance
+from robot_msgs.sensor import CameraConfig
 
-import robot_components as rc  # noqa: E402
+import robot_components as rc
 
 SIM = {
     "servo": lambda: rd.GenericServoDriver("hinge"),

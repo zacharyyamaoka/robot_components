@@ -21,6 +21,7 @@ nav:
   - How-to:
       - how-to/index.md
       - Write your own component: how-to/write-your-own-component.md
+      - Prove a driver's config: how-to/prove-a-driver-s-config.md
   - Reference:
       - reference/index.md
       - Registry: reference/registry.md

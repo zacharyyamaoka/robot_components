@@ -35,6 +35,7 @@ import dataclasses
 from typing import Any
 
 from like_keras.component import In, Out
+from like_keras.config import live
 
 from robot_components.diagnostics import CanBusDiagnostics
 from robot_components.driver_protocols import CanBusDriver
@@ -50,7 +51,7 @@ class CanBusComponent(PartComponent):
     class Config(PartComponent.Config):
         """The diagnostics' spec and thresholds (the component's, never the driver's)."""
 
-        dx: CanBusDiagnostics = CanBusDiagnostics()
+        dx: CanBusDiagnostics = live(CanBusDiagnostics())
 
     set_config = In("control/CanBusConfig", optional=True, fresh=True)
     current_state = Out("control/CanBusStatus")
@@ -72,7 +73,7 @@ class CanBusComponent(PartComponent):
 
         try:
             settings = self.driver.settings()
-        except Exception:  # noqa: BLE001 - an unreachable adapter is the diagnostics' business, not a type error
+        except Exception:
             return
         if not isinstance(settings, CanBusConfig):
             raise TypeError(f"{type(self).__name__}(driver={type(self.driver).__name__}): the driver's settings are "

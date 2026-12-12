@@ -86,7 +86,9 @@ import json
 import time
 from typing import TYPE_CHECKING, Any
 
+from like_keras import config as _lk_config
 from like_keras.component import Component, In, Out, path
+from like_keras.config import ConfigRow, ConfigUpdate, live
 from robot_msgs.std import Activity, Mode
 
 from robot_components.diagnostics import dx_due
@@ -101,7 +103,7 @@ if TYPE_CHECKING:
 
 Finding = tuple[str, str, str]  # (level, code, message): a software step's own verdict; None is healthy
 
-TIERS = ("live", "restart", "fixed")
+TIERS = _lk_config.TIERS  # ("live", "restart", "fixed"): like_keras's words (A80), never a copy
 """How a config field takes a change: while running; by restarting only this component's own driver or stream (nothing
 else pauses); or not at all (rebuild / redeploy the component)."""
 
@@ -109,7 +111,7 @@ CONTROL_META = ("atomic", "dry_run", "request_id", "apply", "generation")
 """set_config header.meta keys that steer the set itself and never reach the driver (`apply` and `generation` are what a
 read back carries, so a published current_config sent back as a set_config is a plain set)."""
 
-OUTCOMES = ("applied", "restarted", "unchanged", "refused")
+OUTCOMES = _lk_config.OUTCOMES  # applied / restarted / refused / unchanged: like_keras's ConfigRow words (A80)
 """A set_config field's outcome in `response.header.meta["outcomes"]` ([[field, outcome, reason], ...]). A dry run uses the
 same words for what would happen and says `dry_run` true beside them.
 
@@ -145,12 +147,12 @@ class RobotComponent(Component):
         # WHY ~1 Hz (Zach, 2026-12-10: "in a component callback on like 1 hz or something you almost trigger it to
         # like compute"; "you only need to compute when you are gonna publish"): every step saves the reading, cheap;
         # the diagnostics evaluate and publish this often. 0: every step.
-        dx_period_s: float = 1.0
+        dx_period_s: float = live(1.0)  # read every step by dx_due
         # WHY declared here, in DESCRIBE's shape (RobotDx device-pages contract v1, lane C, 2026-12-11): every robot
         # component's sheet carries `params.utilities` = [[name, title, summary, side_effect], ...], the key and shape
         # robot_components.hardware's generated wrapper publishes (PartParams.utilities), so RobotDx reads one list for
         # every part type. A software component declares its own here; a part publishes its driver's live list.
-        utilities: tuple[tuple[str, str, str, str], ...] = ()
+        utilities: tuple[tuple[str, str, str, str], ...] = live(())  # read when a sheet or a utility asks
 
     @dataclasses.dataclass
     class State:
@@ -408,7 +410,7 @@ class RobotComponent(Component):
         once, never raised: the group keeps serving its other ports, and the diagnostics say what state it is in."""
         try:
             return call(*args), None
-        except Exception as error:  # noqa: BLE001  WHY: one bad command must not deactivate the component's group
+        except Exception as error:
             said = f"{what} refused: {type(error).__name__}: {error}"
             if refusal:
                 self.state.refusal = said
@@ -483,96 +485,103 @@ class RobotComponent(Component):
                 back, _ = self._call("read_config", self.read_config, refusal=False)
                 self.state.current_config = back if back is not None else self.state.current_config
             reason = "" if error is None else f"{type(error).__name__}: {error}"
-            rows = [["(value)", "refused" if error else "applied", reason]]
-            return self.state.current_config, self._config_answer({}, rows, atomic=True, dry_run=False)
+            update = ConfigUpdate(self.diagnostic_path(), (ConfigRow("(value)", "refused" if error else "applied",
+                                                                     reason),),
+                                  self.state.current_config, self.state.config_generation, False, True)
+            self.__dict__["_rc_config_update"] = update
+            return self.state.current_config, self._config_answer({}, update, atomic=True)
         meta = dict(getattr(getattr(message, "header", None), "meta", None) or {})
         atomic = meta.get("atomic", "true").strip().lower() not in ("false", "0", "no")
         dry_run = meta.get("dry_run", "false").strip().lower() in ("true", "1", "yes")
         before = self.state.current_config
         if before is None:
             before, _ = self._call("read_config", self.read_config, refusal=False)
-        tiers = self.config_tiers(before)
-        asked = [(name, value) for name, value in _fields(message) if value is not None]
-        outcome: dict[str, tuple[str, str]] = {}
-        pending: list[tuple[str, Any]] = []
+        asked = {name: value for name, value in _fields(message) if value is not None}
         if not self.state.control_enabled:
             self._refuse("set_config")
-            outcome = {name: ("refused", "control is disabled") for name, _ in asked}
+            rows = [ConfigRow(name, "refused", "control is disabled") for name in asked]
         else:
-            for name, value in asked:
-                current = getattr(before, name, None)
-                problem = self.field_problem(name, value, current, tiers.get(name))
-                if problem:
-                    outcome[name] = ("refused", problem)
-                elif current is not None and _same(current, value):
-                    outcome[name] = ("unchanged", "")
-                else:
-                    pending.append((name, value))
+            # WHY like_keras's judge (like_keras A97, docs/peps/0012): one field-by-field verdict for every config path
+            # (unknown / unchanged / wrong type / this component's own problem / fixed), the same words as
+            # like_keras.system.set_config; what stays here is the driver: it applies, and it may still refuse
+            rows = _lk_config.check_fields(
+                before, asked, self._judged_tiers(before), active=True, running=True,
+                same=lambda value, now: now is not None and _same(now, value),
+                problem=lambda name, value, now, tier: self.field_problem(name, value, now, tier))
         if not asked and self.state.control_enabled:
             # WHY refused (robot_drivers' conformance: "configure() of an empty change must refuse"): it names nothing
             self.state.refusal = "set_config refused: it names nothing to change (every field is None)"
             self.log.warning(self.state.refusal)
-        refused = [name for name, (kind, _) in outcome.items() if kind == "refused"]
         back = None
-        if pending and dry_run:
-            # WHY each field on its own: a dry run asks "which of these may I set?", so every field gets its own verdict
-            # (an atomic set of them would then be refused as a whole if any says refused; the text says which)
-            for name, _ in pending:
-                outcome[name] = ("restarted" if tiers.get(name) == "restart" else "applied", "")
-        elif pending and refused and atomic:
+        pending = [row.field for row in rows if row.outcome in ("applied", "restarted")]
+        if pending and not dry_run and atomic and any(row.outcome == "refused" for row in rows):
             # WHY nothing is sent: atomic means all or none, and a field is already refused
-            for name, _ in pending:
-                outcome[name] = ("refused", f"not applied: the set is atomic and {', '.join(refused)} was refused")
-        elif pending:
+            rows = _lk_config.all_or_none(rows)
+        elif pending and not dry_run:
+            # WHY a dry run stops before this (and is not all-or-none): it asks "which of these may I set?", so every
+            # field keeps its own verdict (the frozen contract, tests/test_set_config_contract.py)
             passthrough = {key: value for key, value in meta.items() if key not in CONTROL_META}
-            groups = [pending] if atomic else [[item] for item in pending]
+            groups = [pending] if atomic else [[name] for name in pending]
             for group in groups:
-                change = _message_like(message, dict(group), passthrough)
+                change = _message_like(message, {name: asked[name] for name in group}, passthrough)
                 result, error = (None, None)
                 if change is None:
-                    error = TypeError(f"cannot build a {type(message).__name__} with only {[n for n, _ in group]} set")
+                    error = TypeError(f"cannot build a {type(message).__name__} with only {group} set")
                 else:
                     result, error = self._call("set_config", self.apply_config, change, log_level="warning")
                 if error is None:
                     back = result if result is not None else back
-                    for name, _ in group:
-                        outcome[name] = ("restarted" if tiers.get(name) == "restart" else "applied", "")
                     continue
+                # the driver refused: the fields its reason names (else the whole group), the rest by the atomic rule
                 reason = error.args[0] if error.args and isinstance(error.args[0], str) else str(error)
-                named = [name for name, _ in group if name in reason] or [name for name, _ in group]
-                for name, _ in group:
-                    outcome[name] = (("refused", reason) if name in named else
-                                     ("refused", f"not applied: the set is atomic and {', '.join(named)} was refused"))
-        if not dry_run and any(kind in ("applied", "restarted") for kind, _ in outcome.values()):
+                named = [name for name in group if name in reason] or group
+                rows = [ConfigRow(row.field, "refused", reason) if row.field in named else row for row in rows]
+                if atomic:
+                    rows = _lk_config.all_or_none(rows, named)
+        if not dry_run and _lk_config.changed_fields(rows):
             self.state.config_generation += 1
-        if back is None or not atomic or any(kind == "refused" for kind, _ in outcome.values()):
+        if back is None or not atomic or any(row.outcome == "refused" for row in rows):
             back, _ = self._call("read_config", self.read_config, refusal=False)  # what is in effect now
         if back is not None:
             self.state.current_config = back
-        rows = [[name, *outcome[name]] for name, _ in asked]
-        failed = [f"{name}: {reason}" for name, kind, reason in rows if kind == "refused"]
+        failed = [f"{row.field}: {row.reason}" for row in rows if row.outcome == "refused"]
         if failed and not self.state.refusal:  # held for the step, as every refusal is (docs/peps/0003)
             self.state.refusal = "set_config refused: " + "; ".join(failed)
-        return self.state.current_config, self._config_answer(meta, rows, atomic=atomic, dry_run=dry_run)
+        update = ConfigUpdate(self.diagnostic_path(), tuple(rows), self.state.current_config,
+                              self.state.config_generation, dry_run, not dry_run)
+        self.__dict__["_rc_config_update"] = update
+        return self.state.current_config, self._config_answer(meta, update, atomic=atomic)
 
-    def _config_answer(self, meta: dict[str, str], rows: list[list[str]], *, atomic: bool, dry_run: bool) -> Any:
-        """The set_config's UserResponse: "refused" when a field was refused and none changed (or would change: a dry
-        run), so an atomic set that did not happen reads refused even beside a field already in effect; else "done"."""
+    @property
+    def last_config_update(self) -> ConfigUpdate | None:
+        """The last set_config's answer as like_keras's own ConfigUpdate (rows, generation, the config in effect, dry
+        run, landed): what `response` says in header.meta, as a value; None before the first set_config."""
+        return self.__dict__.get("_rc_config_update")
+
+    def _judged_tiers(self, config: Any) -> dict[str, str]:
+        """The tiers a change is judged by: those `config_tiers` publishes, and for a field the driver supports that
+        its declaration leaves out, the default (as before: such a field went to the driver, never refused as unknown)."""
+        defaults = {name: self.default_tier(name) for name, value in _fields(config) if self._tiered(name, value)}
+        return {**defaults, **self.config_tiers(config)}
+
+    def _config_answer(self, meta: dict[str, str], update: ConfigUpdate, *, atomic: bool) -> Any:
+        """The set_config's UserResponse, said from its ConfigUpdate: "refused" when a field was refused and none
+        changed (or would change: a dry run), so an atomic set that did not happen reads refused even beside a field
+        already in effect; else "done"."""
         from robot_msgs.interaction import UserResponse
         from robot_msgs.std import Header
 
         self.__dict__["_rc_sets"] = self.__dict__.get("_rc_sets", 0) + 1
         request_id = meta.get("request_id") or f"set_config/{self.__dict__['_rc_sets']}"
-        changed = [row for row in rows if row[1] in ("applied", "restarted")]
-        status = "refused" if any(row[1] == "refused" for row in rows) and not changed else "done"
+        rows = [[row.field, row.outcome, row.reason] for row in update.rows]
+        status = "refused" if not update.ok and not _lk_config.changed_fields(list(update.rows)) else "done"
         text = "; ".join(f"{name} {kind}" + (f": {reason}" if reason else "") for name, kind, reason in rows)
-        if dry_run:
+        if update.dry_run:
             text = f"dry run, nothing applied: {text}"
-        config = self.state.current_config
         header = Header(stamp=self.now(), frame_id=self.diagnostic_path(),
                         meta={"set_config": "true", "outcomes": json.dumps(rows), "atomic": json.dumps(atomic),
-                              "dry_run": json.dumps(dry_run), "generation": str(self.state.config_generation),
-                              "apply": json.dumps(self.config_tiers(config))})
+                              "dry_run": json.dumps(update.dry_run), "generation": str(update.generation),
+                              "apply": json.dumps(self.config_tiers(update.config))})
         return UserResponse(header=header, request_id=request_id, status=status, text=text or "nothing to set")
 
     def _stamped(self, config: Any) -> Any:

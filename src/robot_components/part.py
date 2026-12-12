@@ -28,10 +28,11 @@ import dataclasses
 from typing import Any
 
 from like_keras.component import Component, path
+from like_keras.config import live
 
 from robot_components import diagnostics as dx
-from robot_components.robot import Finding, RobotComponent
 from robot_components.driver_protocols import PartDriver, missing_calls
+from robot_components.robot import Finding, RobotComponent
 
 
 class PartComponent(RobotComponent):
@@ -43,7 +44,8 @@ class PartComponent(RobotComponent):
 
     @dataclasses.dataclass(frozen=True)
     class Config(RobotComponent.Config):
-        dx: dx.Diagnostics = dx.Diagnostics()  # the part type's diagnostics spec (a subclass names its own)
+        # live: read by reference every step; `reconfigure` starts its dx_state over (it was folded under the old spec)
+        dx: dx.Diagnostics = live(dx.Diagnostics())  # the part type's diagnostics spec (a subclass names its own)
 
     @dataclasses.dataclass
     class State(RobotComponent.State):
@@ -62,6 +64,12 @@ class PartComponent(RobotComponent):
             raise TypeError(f"{name}(driver={type(driver).__name__}): the driver lacks {list(missing)} of "
                             f"{self.protocol.__name__} (robot_components.driver_protocols)")
         super().activate()
+
+    def reconfigure(self, old: Any, new: Any, changed: frozenset[str]) -> None:
+        """like_keras A80's hook, after a live Config change lands: a new `dx` spec starts its dx_state over (what was
+        folded in was folded under the old spec's tasks and windows)."""
+        if "dx" in changed:
+            self.state.dx_state = None
 
     # ------------------------------------------------------------------------------------------ the driver's calls
 
@@ -105,7 +113,7 @@ class PartComponent(RobotComponent):
         if driver is not None:
             try:
                 return tuple((u.name, u.title, u.summary, u.side_effect) for u in driver.utilities())
-            except Exception:  # noqa: BLE001
+            except Exception:
                 pass
         return super().utility_rows()
 

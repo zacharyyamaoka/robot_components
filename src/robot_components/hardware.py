@@ -63,6 +63,7 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from like_keras.component import Component, In, Out, PortRef, call_wires, is_ref, open_block, path, type_name
+from like_keras.config import fixed, live
 from like_keras.system import System, leaves_of, port_of
 
 from robot_components.reporting import log_message
@@ -93,14 +94,17 @@ WIRE_GAPS = {
 class PartParams:
     """What the datasheet says about a part (JSON, so an attached tree rebuilds the same ports from it)."""
 
-    part: str = ""  # the part's own name (a servo's joint)
-    contract: str = ""  # robot_models Contract.key: servo, camera/rgb, ...
-    robot: str = ""  # the description's name
-    read_type: str = ""
-    command_type: str = ""  # "" for a sensor
-    settings_type: str = ""
-    utilities: tuple[tuple[str, str, str, str], ...] = ()  # (name, title, summary, side_effect), RobotDx's vocabulary
-    hz: float = DEFAULT_HZ  # the rate place_parts steps it at
+    # WHY these tiers (like_keras A80/A97): what the part IS and the types its ports were generated from are fixed (a
+    # new part is a new component); the utilities are read when a sheet asks (live); hz is read once, when
+    # place_parts places it (fixed: a new rate is a new placement)
+    part: str = fixed("")  # the part's own name (a servo's joint)
+    contract: str = fixed("")  # robot_models Contract.key: servo, camera/rgb, ...
+    robot: str = fixed("")  # the description's name
+    read_type: str = fixed("")
+    command_type: str = fixed("")  # "" for a sensor
+    settings_type: str = fixed("")
+    utilities: tuple[tuple[str, str, str, str], ...] = live(())  # (name, title, summary, side_effect), RobotDx's words
+    hz: float = fixed(DEFAULT_HZ)  # the rate place_parts steps it at
 
 
 def _ports(read_type: Any, command_type: Any, settings_type: Any) -> dict[str, Any]:
@@ -213,7 +217,7 @@ class ContractPart(Component):
             return None
         try:
             return call(*args)
-        except Exception as error:  # noqa: BLE001  WHY: one bad command must not deactivate the part's group
+        except Exception as error:
             said = (f"{what} refused: {type(error).__name__}: {error}", args[0] if args else None)
             last = self._lk_said
             if last is None or said[0] != last[0] or said[1] is not last[1]:
@@ -675,6 +679,7 @@ def attach_hardware(address: str, rd: Any = None, *, lease_s: float = 0.25, name
     ports: `hw.arm.j1(command=...)` wires exactly as in-process. With `rd`, the core must serve that description's parts
     (fingerprint), else `DescriptionMismatch` before anything is written. Place it with `place_parts`."""
     from like_keras.attach import request
+
     from robot_components.hardware_interface import DescriptionMismatch
 
     _, sheet, connection = request(address)
