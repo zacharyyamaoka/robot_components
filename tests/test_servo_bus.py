@@ -169,9 +169,19 @@ def test_silent_board_costs_only_itself():
                     if row[f"{joint}_state"] is not None and stamp(row[f"{joint}_state"]) == stamp(row["state"]))
         assert fresh >= 0.95 * TICKS, f"{joint}: fresh state in {fresh} of {TICKS} ticks"
         assert ticks[-1][f"{joint}_dx"].level != "error", f"{joint} was charged for {SILENT}'s silence"
-    durations = [end - began for began, end, *_ in component.driver.exchange_log]
+    # WHY compared against an all-answering run, not against the 10 ms period (ruler amended by the dispatcher
+    # 2026-12-12): an exchange's wall time here is mostly the firmware twin simulating seven boards (~4 ms of CPU per
+    # board per tick, measured at load 82-102), so "< period" measured the twin's speed and failed the happy path too.
+    # What this test owns is that the silent board adds no wait. That the wait is bounded by the deadline when a real
+    # transport would block forever is driver_moteus tests/test_bus_part.py (moteus.Transport over a fake adapter).
+    durations = sorted(end - began for began, end, *_ in component.driver.exchange_log)
     assert len(durations) == TICKS
-    assert max(durations) < PERIOD_S, f"an exchange took {max(durations) * 1e3:.2f} ms > the {PERIOD_S * 1e3:g} ms period"
+    _, happy, _, _ = run()
+    happy_durations = sorted(end - began for began, end, *_ in happy.driver.exchange_log)
+    silent_median, happy_median = durations[TICKS // 2], happy_durations[TICKS // 2]
+    assert silent_median <= 1.5 * happy_median + 1e-3, (
+        f"the silent board added wait: median exchange {silent_median * 1e3:.2f} ms vs {happy_median * 1e3:.2f} ms "
+        "with every board answering")
     state = ticks[-1]["state"]
     silent_index = tuple(state.name).index(SILENT)
     assert math.isnan(float(state.position[silent_index])), "the silent joint must not read a made-up position"
