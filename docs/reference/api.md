@@ -4,7 +4,7 @@
 packages can build on. A change to any name, direction or type here is a new major version. Adding an alias, or a new
 component class, is a minor one. `tests/test_api_v1.py` checks every live class against this table.
 
-- **Wire by the canonical name.** An alias is the same port (`servo.dx is servo.diagnostics`), so old code keeps
+- **Wire by the canonical name.** An alias is the same port (`servo.dx == servo.diagnostics`), so old code keeps
   working, but new code should use the name in the first column.
 - **Read the type from the table, not the class.** `<type's config>` and `<type's state>` in the first table are
   fixed per class in the tables after it.
