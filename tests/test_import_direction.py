@@ -20,7 +20,9 @@ PROTOCOL_ALLOWED = {"robot_msgs"}  # driver_protocols.py: what a driver may impo
 # WHY two pinned exceptions (like_keras CONTRACT §15 A75, 2026-12-10): the robot adapter moved here from like_keras.
 # hardware.py's generated parts ARE robot_models Contracts, so it looks them up (contract_of, utility_result: lazily,
 # when a part is wrapped); hardware_interface.py's arrays are numpy, robot_msgs' own dependency. Nothing else may.
-MOVED = {"hardware.py": {"robot_models"}, "hardware_interface.py": {"numpy"}}
+# WHY ladder.py may import pytest (2026-12-11, the component ladder moved here from robot_drivers' D3/D4): its
+# ComponentRulers is a pytest base class, as robot_drivers.driver_rulers is; pytest loads lazily, only when a ruler skips.
+MOVED = {"hardware.py": {"robot_models"}, "hardware_interface.py": {"numpy"}, "ladder.py": {"pytest"}}
 
 
 def roots(source: str) -> set[str]:

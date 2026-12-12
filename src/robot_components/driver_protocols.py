@@ -151,6 +151,22 @@ DRIVER_ATTRIBUTES: dict[type, dict[str, type]] = {PartDriver: {"name": str}, Ser
 """Each protocol's data attributes and their types."""
 
 
+PROTOCOLS: dict[str, type] = {
+    "servo": ServoDriver, "camera/rgb": CameraDriver, "camera/rgbd": CameraDriver,
+    "camera/hyperspectral": CameraDriver, "conveyor": ConveyorDriver, "switch/light": SwitchDriver,
+    "can_bus": CanBusDriver,
+}
+"""The Protocol each part type's driver implements, by contract key (robot_drivers' CONTRACTS keys). WHY here
+(Zach, 2026-12-11: "the driver run kind of ends once you wrap it with the driver protocol"): a driver's last rung is
+this Protocol, and robot_drivers reads this table without importing like_keras (this module is stdlib + robot_msgs)."""
+
+
+def protocol_for(key: str) -> type:
+    """The Protocol a `key` part type's driver implements: its own, or `PartDriver` (the calls every part answers) for a
+    type with none yet (gripper, encoder, compute, ...)."""
+    return PROTOCOLS.get(key, PartDriver)
+
+
 def missing_calls(driver: Any, protocol: type) -> tuple[str, ...]:
     """The calls and attributes of `protocol` that `driver` lacks (or has with the wrong type); () when it conforms.
 
@@ -162,5 +178,5 @@ def missing_calls(driver: Any, protocol: type) -> tuple[str, ...]:
     return tuple(missing)
 
 
-__all__ = ["DRIVER_ATTRIBUTES", "DRIVER_CALLS", "CameraDriver", "CanBusDriver", "ConveyorDriver", "PartDriver", "ServoDriver", "SwitchDriver",
+__all__ = ["DRIVER_ATTRIBUTES", "DRIVER_CALLS", "PROTOCOLS", "protocol_for", "CameraDriver", "CanBusDriver", "ConveyorDriver", "PartDriver", "ServoDriver", "SwitchDriver",
            "missing_calls"]
