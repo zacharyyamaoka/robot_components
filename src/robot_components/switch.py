@@ -65,7 +65,7 @@ class SwitchComponent(PartComponent):
         if isinstance(on, (tuple, list)):  # WHY both: a multi-switch state carries one flag per name
             on = on[0] if on else False
         return {"switched_on": bool(on)}
-    current_config = Out("control/SwitchConfig")
+    current_config = Out("control/SwitchConfig", retain=1)
 
     def act(self, inputs: dict[str, Any]) -> None:
         command = inputs.get("set_state")

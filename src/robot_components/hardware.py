@@ -112,7 +112,7 @@ def _ports(read_type: Any, command_type: Any, settings_type: Any) -> dict[str, A
     ports: dict[str, Any] = {"read": Out(read_type)}
     if command_type:
         ports["command"] = In(command_type, optional=True)
-    ports["settings"] = Out(settings_type)
+    ports["settings"] = Out(settings_type, retain=1)
     # WHY set_config, not configure: like_keras A88 (2026-12-12) reserves `configure` for its lifecycle hook, found by
     # name; set_config is RobotComponent's own name for the same input (PEP 0006)
     ports["set_config"] = In(settings_type, optional=True, fresh=True)

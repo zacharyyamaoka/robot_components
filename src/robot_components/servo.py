@@ -48,7 +48,7 @@ class ServoComponent(PartComponent):
         fault = getattr(self.state.reading, "fault", None)
         codes = [abs(int(code)) for code in (fault if fault is not None else ())]
         return {"fault_code": max(codes, default=0)}
-    current_config = Out("control/ServoConfig")
+    current_config = Out("control/ServoConfig", retain=1)
 
     def act(self, inputs: dict[str, Any]) -> None:
         command = inputs.get("set_state")

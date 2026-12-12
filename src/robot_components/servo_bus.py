@@ -77,7 +77,7 @@ class ServoView(View):
     one exchange produces every servo's values."""
 
     current_state = Out("control/ServoState")
-    current_config = Out("control/ServoConfig")
+    current_config = Out("control/ServoConfig", retain=1)
     diagnostics = Out("std/DiagnosticRecord", monitor=True)
     set_config = In("control/ServoConfig", optional=True, fresh=True)
 
@@ -110,7 +110,7 @@ class ServoBusComponent(PartComponent):
     set_state = In("control/ServoCommand", optional=True)
     set_config = In("control/ServoConfig", optional=True, fresh=True)
     current_state = Out("control/ServoState")
-    current_config = Out("control/ServoConfig")
+    current_config = Out("control/ServoConfig", retain=1)
 
     machine = "servo.scxml"  # the part rows + a latched board fault -> maintenance.faulted
 

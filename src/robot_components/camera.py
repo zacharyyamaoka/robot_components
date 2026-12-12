@@ -52,7 +52,7 @@ class CameraComponent(PartComponent):
 
     set_config = In("sensor/CameraConfig", optional=True, fresh=True)
     current_state = Out("sensor/Image")
-    current_config = Out("sensor/CameraConfig")
+    current_config = Out("sensor/CameraConfig", retain=1)
     # WHY (docs/peps/0008, Zach 2026-12-11 "Foxglove level latency"): the camera's OWN encoded frame (a UVC
     # camera's MJPEG), so a viewer paints it as sent: no 6 MB bgr8 frame on the wire, no decode and re-encode on the
     # way. Published when the driver has `compressed()` (-> robot_msgs CompressedImage or None) and its frame is new;
@@ -64,7 +64,7 @@ class CameraComponent(PartComponent):
     def machine_inputs(self) -> dict[str, Any]:
         """`color_enabled`: the config in effect does not say colour is off (None counts as on)."""
         return {"color_enabled": getattr(self.state.current_config, "color_enabled", None) is not False}
-    camera_info = Out("sensor/CameraInfo")
+    camera_info = Out("sensor/CameraInfo", retain=1)
 
     def activate(self) -> None:
         super().activate()

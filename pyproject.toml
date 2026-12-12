@@ -19,6 +19,9 @@ requires-python = ">=3.12"
 # API v1 (robot_state_machine PEP 0003) owns the standard machines and freezes what each type reads and answers.
 # WHY robot-diagnostics too (Zach, Daily Note 2026-12-10: "lets have these live inside of the component"; PEP 0002
 # amendment 2026-12-10): each part type's diagnostics spec and observe / diagnose; it depends on robot_msgs alone.
+# WHY like_keras at 360aac5 or later (2026-12-12): config outputs are Out(T, retain=1) (its CONTRACT §15 A99). Its version
+# is still 0.1.0 there, so the floor below cannot say it; the source is the local checkout / git main, and robot.py
+# refuses an older like_keras at import with that sha.
 dependencies = ["robot-msgs>=0.43.0", "like-keras>=0.1.0", "robot-state-machine>=1,<2",
                 "robot-diagnostics>=0.2.0"]
 

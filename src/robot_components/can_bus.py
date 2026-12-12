@@ -61,7 +61,7 @@ class CanBusComponent(PartComponent):
     def machine_inputs(self) -> dict[str, Any]:
         """`bus_state`: CanBusStatus.state of the last reading ("active" before the first)."""
         return {"bus_state": getattr(self.state.current_state, "state", "active") or "active"}
-    current_config = Out("control/CanBusConfig")
+    current_config = Out("control/CanBusConfig", retain=1)
 
     def activate(self) -> None:
         super().activate()

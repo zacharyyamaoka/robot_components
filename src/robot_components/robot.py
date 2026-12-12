@@ -91,6 +91,13 @@ from like_keras.component import Component, In, Out, path
 from like_keras.config import ConfigRow, ConfigUpdate, live
 from robot_msgs.std import Activity, Mode
 
+import inspect as _inspect
+
+if "retain" not in _inspect.signature(Out.__init__).parameters:
+    # WHY a clear refusal, not a TypeError at a class body: every config output is Out(T, retain=1) (see below)
+    raise ImportError("robot_components needs like_keras with retained Outs (CONTRACT §15 A99, like_keras 360aac5 on "
+                      "main): update the like_keras this environment imports")
+
 from robot_components.diagnostics import dx_due
 from robot_components.reporting import SEVERITY, log_message, metrics_message, period_of, runtime_condition
 
@@ -190,7 +197,10 @@ class RobotComponent(Component):
     # whose disable was sent once stays disabled until it is enabled. Default True, so wiring without it is unchanged.
     control = In(bool, optional=True, fresh=True)
     current_state = Out(object)
-    current_config = Out(object)
+    # WHY retained (like_keras A99, 2026-12-12 end-to-end lane): current_config is sent on the first step and after a
+    # change only, so a reader that came later (`lk echo --once`, RobotDx, a Foxglove layout) got nothing, ever. Every
+    # config / description output in this package is retained; streaming state never is (a late reader waits a step).
+    current_config = Out(object, retain=1)
     diagnostics = Out("std/DiagnosticRecord", monitor=True)  # its health ("dx"), rolled up (see the module WHY)
     # WHY three ports, not PEP 0009's one ComponentStatus (Zach, 2026-12-12, PEP 0010: "other machines reach that.
     # wheres no other machines should be reading the diagonsitics which are design for humans ... ok lifecycle, mode,
