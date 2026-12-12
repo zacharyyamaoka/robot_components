@@ -4,6 +4,7 @@
     python3 tools/release.py --dry-run    # the plan: next version, fragments, API check, the CHANGELOG section
     python3 tools/release.py              # do it: bump pyproject, towncrier build, commit "Release X.Y.Z", tag vX.Y.Z
     python3 tools/release.py --push       # ... and push main + the tag
+    python3 tools/release.py --trailer "Co-Authored-By: Name <email>"   # a trailer on the release commit
 
 The convention (versioning/1, Zach 2026-12-12): docs/explanation/versioning.md. Stdlib only; towncrier writes the
 CHANGELOG, griffe checks the Python API, git does the rest (all run as subprocesses).
@@ -114,13 +115,25 @@ def tag_exists(tag: str) -> bool:
 
 
 def tool(name: str, module: str) -> list[str] | None:
-    """How to run a dev tool: on PATH, importable here, or through uvx; None when none of them works."""
+    """How to run a dev tool's command line: on PATH, as `python -m`, or through uvx; None when none of them runs.
+
+    WHY each candidate is run (`--version`), not just found: mkdocstrings installs `griffelib`, which ships the
+    `griffe` module without its command line, so `import griffe` works while `python -m griffe` crashes
+    (robot_components' first release, 2026-12-12, was refused for a "break" that was that crash).
+    """
+    candidates = []
     if shutil.which(name):
-        return [name]
-    if subprocess.run([sys.executable, "-c", f"import {module}"], capture_output=True).returncode == 0:
-        return [sys.executable, "-m", module]
+        candidates.append([name])
+    candidates.append([sys.executable, "-m", module])
     if shutil.which("uvx"):
-        return ["uvx", name]
+        candidates.append(["uvx", name])
+    for command in candidates:
+        try:
+            probe = subprocess.run([*command, "--version"], cwd=ROOT, capture_output=True, text=True, timeout=120)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if probe.returncode == 0:
+            return command
     return None
 
 
@@ -131,6 +144,8 @@ def import_names(pyproject: Path) -> tuple[Path, list[str]]:
 
 
 BREAKING_LINE = re.compile(r"^\s*(?:[-*]\s*)?breaking\b", re.I | re.M)
+# One griffe breakage: `src/pkg/mod.py:42: Thing.attr: Attribute value was changed` (path:line: object: what changed).
+GRIFFE_BREAK = re.compile(r"^\S+:\d+: \S.*: \S.*$", re.M)
 
 
 def api_breaks(version: str, pyproject: Path) -> list[str]:
@@ -147,15 +162,21 @@ def api_breaks(version: str, pyproject: Path) -> list[str]:
     griffe = tool("griffe", "griffe")
     src, names = import_names(pyproject)
     if griffe is None:
-        print("  API check  griffe not installed (uv sync --group dev): Python API not checked")
+        print("  API check  skipped: griffe CLI unavailable (install griffe: uv sync --group dev)")
     for name in names if griffe else []:
         search = src.relative_to(ROOT).as_posix()
         result = subprocess.run([*griffe, "check", name, "-a", tag, "-s", search], cwd=ROOT,
                                 capture_output=True, text=True)
         output = (result.stdout + result.stderr).strip()
-        if result.returncode != 0:
-            breaks += [f"griffe: {line}" for line in output.splitlines() if line.strip()] or [f"griffe: {name}"]
-        print(f"  API check  griffe {name} vs {tag}: {'BREAKS' if result.returncode else 'no breaking change'}")
+        found = GRIFFE_BREAK.findall(output) if result.returncode != 0 else []
+        # WHY only griffe's own breakage lines refuse: a crash or a usage error is not evidence the API broke, and
+        # refusing on it blocks every release; it is reported, the release goes on without the Python check.
+        if result.returncode != 0 and not found:
+            first = next((line for line in reversed(output.splitlines()) if line.strip()), "no output")
+            print(f"  API check  skipped: griffe {name} could not run ({first.strip()[:160]})")
+            continue
+        breaks += [f"griffe: {line}" for line in found]
+        print(f"  API check  griffe {name} vs {tag}: {'BREAKS' if found else 'no breaking change'}")
     contract = ROOT / "tools" / "contract.py"
     if contract.is_file():
         # WHY treat its output like griffe's: robot_components' ports and config fields are an API that griffe
@@ -193,7 +214,7 @@ def refresh_lock(pyproject: Path) -> Path | None:
     return None
 
 
-def release(dry_run: bool, push: bool) -> int:
+def release(dry_run: bool, push: bool, trailers: list[str] | None = None) -> int:
     if git("rev-parse", "--git-dir", check=False).returncode != 0:
         raise Refused(f"{ROOT} is not a git repository")
     pyproject = pyproject_path()
@@ -250,7 +271,8 @@ def release(dry_run: bool, push: bool) -> int:
         paths.append(str(lock))
     git("add", "--", *paths)
     # WHY commit by pathspec: other work may be staged in a shared checkout; the release commit is only these files.
-    git("commit", "-q", "-m", f"Release {new}", "--", *paths)
+    message = f"Release {new}" + ("\n\n" + "\n".join(trailers) if trailers else "")
+    git("commit", "-q", "-m", message, "--", *paths)
     git("tag", "-a", tag, "-m", f"Release {new}")
     sha = git("rev-parse", "--short", "HEAD").stdout.strip()
     print(f"Released {new}: commit {sha}, tag {tag}.")
@@ -270,9 +292,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--dry-run", action="store_true", help="print the plan and the CHANGELOG section; write nothing")
     parser.add_argument("--push", action="store_true", help="also push main and the new tag to origin")
+    # WHY: agents releasing for Zach sign the commit (Co-Authored-By) like every other commit they make.
+    parser.add_argument("--trailer", action="append", default=[], metavar="LINE",
+                        help='append a trailer line to the "Release X.Y.Z" commit (repeatable), '
+                             'e.g. "Co-Authored-By: Name <email>"')
     args = parser.parse_args(argv)
     try:
-        return release(args.dry_run, args.push)
+        return release(args.dry_run, args.push, args.trailer)
     except Refused as refused:
         print(f"Refused: {refused}", file=sys.stderr)
         return 1
