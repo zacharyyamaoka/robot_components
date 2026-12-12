@@ -38,8 +38,8 @@ too, and `health` carries the diagnostics' level and code.
   `configure` checks everything before it changes anything). `header.meta = {"atomic": "false"}` applies field by field
   (best effort); `{"dry_run": "true"}` validates each field without applying anything.
 - **Feedback.** `response.header.meta["outcomes"]` is `[[field, outcome, reason], ...]` in request order (the message's
-  field order), outcome one of `applied`, `restarted`, `unchanged`, `refused` (`would_apply` / `would_restart` for a
-  dry run); `["generation"]` counts set_configs that changed something; `current_config` then publishes what is in
+  field order), outcome one of `applied`, `restarted`, `unchanged`, `refused` (a dry run says the same words for what
+  would happen, with `["dry_run"]` true, as like_keras' ConfigUpdate); `["generation"]` counts set_configs that changed something; `current_config` then publishes what is in
   effect, read back. `{"request_id": ...}` is echoed. A refusal never raises.
 - **Tiers.** Each field is `live` (applied while running), `restart` (the component restarts only its own driver or
   stream: nothing else pauses) or `fixed` (rebuild / redeploy it). A driver declares them in its config's

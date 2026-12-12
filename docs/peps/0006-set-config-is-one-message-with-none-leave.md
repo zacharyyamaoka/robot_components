@@ -60,7 +60,9 @@ back on. A config change never causes motion.
 `default_tier`, `field_problem`): a set_config's non-None fields, in the message's field order, are each checked
 (`fixed` tier, unsupported = reads back None, already in effect = `unchanged`), then applied in one `apply_config` call
 (atomic: all or none; on a refusal the read back is published and every field says why, the culprit by name) or one call
-per field (`atomic: "false"`), or not at all (`dry_run: "true"`: `would_apply` / `would_restart` / `refused` per field).
+per field (`atomic: "false"`), or not at all (`dry_run: "true"`: `applied` / `restarted` / `refused` per field, what
+would happen, with `dry_run` true in the response; amended 2026-12-11 from `would_apply` / `would_restart` to like_keras
+A80 ConfigUpdate's words, since like_keras is the core).
 `response` carries `outcomes` = `[[field, outcome, reason], ...]`, `generation` (set_configs that changed something),
 `atomic`, `dry_run`, `apply`; `current_config` carries `apply` and `generation`. A refusal is held in `state.refusal` and
 logged at warning (a sender's mistake, not this component's fault), never raised. Tiers: the driver's declaration

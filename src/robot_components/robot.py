@@ -36,10 +36,10 @@ can set one or many configurations ... whether it's like atomic ... of course we
 probably say which ... configurations ... can be tuned live versus require the component to stop ... show that as ...
 metadata". So: a set_config names one field or many (None = leave as is); it applies atomically unless its
 header.meta says {"atomic": "false"}; {"dry_run": "true"} only validates; `response` answers it field by field in request
-order (applied / restarted / unchanged / refused + reason; a dry run: would_apply / would_restart) with the generation
-(a count of applied changes); `current_config` then publishes what is in effect, with each field's tier
-(`live`: applied while running; `restart`: the component restarts only its own driver or stream; `fixed`: rebuild it). A
-refusal never raises.
+order (applied / restarted / unchanged / refused + reason; a dry run answers in the same words with dry_run true, as
+like_keras' ConfigUpdate does) with the generation (a count of applied changes); `current_config` then publishes what
+is in effect, with each field's tier (`live`: applied while running; `restart`: the component restarts only its own
+driver or stream; `fixed`: rebuild it). A refusal never raises.
 
 `diagnostics`, `log` and `metrics` are monitor streams (`lk.Out(..., monitor=True)`): `lk top` and the attach socket's
 monitor channel read them.
@@ -105,8 +105,12 @@ CONTROL_META = ("atomic", "dry_run", "request_id", "apply", "generation")
 """set_config header.meta keys that steer the set itself and never reach the driver (`apply` and `generation` are what a
 read back carries, so a published current_config sent back as a set_config is a plain set)."""
 
-OUTCOMES = ("applied", "restarted", "unchanged", "refused", "would_apply", "would_restart")
-"""A set_config field's outcome in `response.header.meta["outcomes"]` ([[field, outcome, reason], ...])."""
+OUTCOMES = ("applied", "restarted", "unchanged", "refused")
+"""A set_config field's outcome in `response.header.meta["outcomes"]` ([[field, outcome, reason], ...]). A dry run uses the
+same words for what would happen and says `dry_run` true beside them.
+
+WHY no would_apply / would_restart (2026-12-11): like_keras is the core, and its ConfigUpdate (CONTRACT A80) answers a dry
+run with applied / restarted rows and a dry_run flag; one vocabulary for both."""
 
 WRITE_DRY_RUN = (1.0,)  # CommandRequest.args of a dry run (robot_components.hardware's convention, kept so both answer alike)
 
@@ -461,7 +465,7 @@ class RobotComponent(Component):
             # WHY each field on its own: a dry run asks "which of these may I set?", so every field gets its own verdict
             # (an atomic set of them would then be refused as a whole if any says refused; the text says which)
             for name, _ in pending:
-                outcome[name] = ("would_restart" if tiers.get(name) == "restart" else "would_apply", "")
+                outcome[name] = ("restarted" if tiers.get(name) == "restart" else "applied", "")
         elif pending and refused and atomic:
             # WHY nothing is sent: atomic means all or none, and a field is already refused
             for name, _ in pending:
@@ -486,7 +490,7 @@ class RobotComponent(Component):
                 for name, _ in group:
                     outcome[name] = (("refused", reason) if name in named else
                                      ("refused", f"not applied: the set is atomic and {', '.join(named)} was refused"))
-        if any(kind in ("applied", "restarted") for kind, _ in outcome.values()):
+        if not dry_run and any(kind in ("applied", "restarted") for kind, _ in outcome.values()):
             self.state.config_generation += 1
         if back is None or not atomic or any(kind == "refused" for kind, _ in outcome.values()):
             back, _ = self._call("read_config", self.read_config, refusal=False)  # what is in effect now
@@ -506,7 +510,7 @@ class RobotComponent(Component):
 
         self.__dict__["_rc_sets"] = self.__dict__.get("_rc_sets", 0) + 1
         request_id = meta.get("request_id") or f"set_config/{self.__dict__['_rc_sets']}"
-        changed = [row for row in rows if row[1] in ("applied", "restarted", "would_apply", "would_restart")]
+        changed = [row for row in rows if row[1] in ("applied", "restarted")]
         status = "refused" if any(row[1] == "refused" for row in rows) and not changed else "done"
         text = "; ".join(f"{name} {kind}" + (f": {reason}" if reason else "") for name, kind, reason in rows)
         if dry_run:

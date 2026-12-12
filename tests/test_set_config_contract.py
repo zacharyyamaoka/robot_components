@@ -214,7 +214,7 @@ def test_a_dry_run_validates_without_applying():
     out = component.update(set_config=message)
     assert driver.configures == before and driver.config.exposure_time == 0.01
     rows = {row[0]: row[1] for row in outcomes(out.response)}
-    assert rows["exposure_time"] == "would_apply"
+    assert rows["exposure_time"] == "applied"  # what would happen; dry_run says it did not (like_keras ConfigUpdate)
     assert rows["color_enabled"] == "refused"  # a fixed field
     assert out.response.header.meta["dry_run"] == "true"
     assert generation(out.response) == 0
