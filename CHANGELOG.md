@@ -1,7 +1,7 @@
 # Changelog
 
 What changed in robot-components, version by version, newest first. Pending changes are files in
-[changes/](changes/README.md); `tools/release.py` turns them into the next section.
+`changes/` (how to write one: `changes/README.md`); `tools/release.py` turns them into the next section.
 
 <!-- towncrier release notes start -->
 
