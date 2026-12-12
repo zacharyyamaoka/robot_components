@@ -39,6 +39,14 @@ class ServoComponent(PartComponent):
     set_state = In("control/ServoCommand", optional=True)
     set_config = In("control/ServoConfig", optional=True, fresh=True)
     current_state = Out("control/ServoState")
+
+    machine = "servo.scxml"  # the part rows + a latched board fault -> maintenance.faulted
+
+    def machine_inputs(self) -> dict[str, Any]:
+        """`fault_code`: the reading's ServoState.fault (0 = none); the largest code when there are several."""
+        fault = getattr(self.state.reading, "fault", None)
+        codes = [abs(int(code)) for code in (fault if fault is not None else ())]
+        return {"fault_code": max(codes, default=0)}
     current_config = Out("control/ServoConfig")
 
     def act(self, inputs: dict[str, Any]) -> None:

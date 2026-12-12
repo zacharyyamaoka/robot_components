@@ -50,6 +50,13 @@ class ConveyorComponent(PartComponent):
     set_state = In("control/ServoCommand", optional=True)
     current_state = Out("sensor/JointState")
 
+    machine = "conveyor.scxml"  # the part rows + inside operational: running or stopped
+
+    def machine_inputs(self) -> dict[str, Any]:
+        """`moving`: the belt speed read back is not zero."""
+        velocity = getattr(self.state.current_state, "velocity", None)
+        return {"moving": velocity is not None and len(velocity) > 0 and abs(float(velocity[0])) > 0.0}
+
     def act(self, inputs: dict[str, Any]) -> None:
         command = inputs.get("set_state")
         if command is not None:

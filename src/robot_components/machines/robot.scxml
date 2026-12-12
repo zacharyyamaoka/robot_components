@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The robot's machine: the whole robot's readiness, from its parts' statuses plus what only the robot knows (homing, a
+  running task). Same shape as a part's: the five boxes are robot_msgs std.MODES, the states inside them say why, every
+  row sits on `robot` and the FIRST enabled one wins.
+
+  Its inputs are counts over the parts' published `status` (the parts' own machines decide those), so the robot never
+  reads a driver: it composes. WHY worst part wins (readiness rolls up like DroneCAN's node modes: a robot is only as
+  ready as its least ready part), and WHY homing lives here, not in a servo: the homed map is the robot's state, valid
+  until the next power-up (Zach, 2026-11-14), and a joint is homed relative to the others.
+-->
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" datamodel="python" name="Robot" initial="robot">
+  <datamodel>
+    <!-- counts of parts by their published status -->
+    <data id="parts_offline" expr="0"/>
+    <data id="parts_updating" expr="0"/>
+    <data id="parts_starting" expr="0"/>       <!-- parts in initialization -->
+    <data id="parts_maintenance" expr="0"/>
+    <!-- what only the robot knows -->
+    <data id="control_enabled" expr="True"/>   <!-- the robot's own `control` input -->
+    <data id="homed" expr="False"/>            <!-- a homing map valid for this power-up -->
+    <data id="homing" expr="False"/>           <!-- the homing sequence is running -->
+    <data id="busy" expr="False"/>             <!-- a task (a JointCommandSequence, a tree) is running -->
+  </datamodel>
+  <state id="robot" initial="initialization">
+    <!-- 1. WHY: a part nobody can reach makes the robot unusable; it outranks everything below. -->
+    <transition event="tick" cond="parts_offline > 0" target="part_offline"/>
+    <!-- 2. WHY: a part flashing firmware is gone for minutes and must not be commanded. -->
+    <transition event="tick" cond="parts_updating > 0" target="part_updating"/>
+    <!-- 3. WHY: a part still booting (or just back) cannot be used yet. -->
+    <transition event="tick" cond="parts_starting > 0" target="parts_starting"/>
+    <!-- 4. WHY: the robot disabled on purpose, as a part's control input. -->
+    <transition event="tick" cond="not control_enabled" target="disabled"/>
+    <!-- 5. WHY: a part disabled, faulted or being worked on makes the robot not ready, on purpose or until cleared. -->
+    <transition event="tick" cond="parts_maintenance > 0" target="part_in_maintenance"/>
+    <!-- 6. WHY: homing moves the arm and is not yet a known pose: initialization, not operational. -->
+    <transition event="tick" cond="homing" target="homing"/>
+    <!-- 7. WHY: every part ready but no homing map this power-up: home once before anything else (Zach, 2026-11-13). -->
+    <transition event="tick" cond="not homed" target="needs_homing"/>
+    <!-- 8. a task is running -->
+    <transition event="tick" cond="busy" target="busy"/>
+    <!-- 9. ready and idle -->
+    <transition event="tick" target="idle"/>
+
+    <state id="initialization" initial="parts_starting">
+      <state id="parts_starting"/>
+      <state id="needs_homing"/>
+      <state id="homing"/>
+    </state>
+    <state id="operational" initial="idle">
+      <state id="idle"/>
+      <state id="busy"/>
+    </state>
+    <state id="maintenance" initial="disabled">
+      <state id="disabled"/>
+      <state id="part_in_maintenance"/>
+    </state>
+    <state id="software_update" initial="part_updating">
+      <state id="part_updating"/>
+    </state>
+    <state id="offline" initial="part_offline">
+      <state id="part_offline"/>
+    </state>
+  </state>
+</scxml>

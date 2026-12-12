@@ -54,6 +54,12 @@ class CanBusComponent(PartComponent):
 
     set_config = In("control/CanBusConfig", optional=True, fresh=True)
     current_state = Out("control/CanBusStatus")
+
+    machine = "can_bus.scxml"  # the part rows + ISO 11898-1 states: active / error_warning / error_passive, bus_off
+
+    def machine_inputs(self) -> dict[str, Any]:
+        """`bus_state`: CanBusStatus.state of the last reading ("active" before the first)."""
+        return {"bus_state": getattr(self.state.current_state, "state", "active") or "active"}
     current_config = Out("control/CanBusConfig")
 
     def activate(self) -> None:

@@ -421,3 +421,21 @@ def test_diagnostics_publish_at_about_1_hz_while_state_publishes_every_step():
 def test_the_diagnostics_period_is_configurable():
     _, records = run_servo(50, 2.5, dx_period_s=0.1)
     assert records >= 15, records
+
+
+def test_the_servo_keeps_its_machine_state_and_publishes_status_only_when_the_box_changes():
+    """Zach, 2026-12-11: the component holds "SM state" and gives the machine context; status goes out lazily."""
+    driver = RecordingServo()
+    servo = pt.ServoComponent(driver=driver)
+    first = servo.update()
+    assert (servo.state.sm_state, first.status) == ("ready", "operational")
+    assert servo.update().status is None, "same box: nothing published"
+    driver.next["fault"] = 33
+    out = servo.update()
+    assert (servo.state.sm_state, out.status) == ("faulted", "maintenance"), "a latched board fault: not ready"
+    assert out.diagnostics.mode == "maintenance", "the 1 Hz record carries the same mode as its heartbeat"
+    assert servo.update().status is None, "still faulted: nothing published"
+    driver.next["fault"] = 0
+    assert (servo.update().status, servo.state.sm_state) == ("operational", "ready"), "cleared: ready again"
+    asked = servo.update(request=request("get_status"))
+    assert asked.status == "operational", "a get_status answers even when nothing changed"

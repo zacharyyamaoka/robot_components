@@ -59,12 +59,13 @@ print(type(servo).__name__, out.current_state.position, out.status, out.diagnost
 <!-- package-graph:used-by — generated from the other packages' built_on and pyproject dependencies by tools/package_graph.py; never hand-edit -->
 | Part | Kind | Used for |
 |---|---|---|
-| [driver-chnspec](https://zacharyyamaoka.github.io/driver-chnspec/) | ours | rung D3 (dev only): the part inside its typed component on the standard robot ports |
+| [driver-chnspec](https://zacharyyamaoka.github.io/driver_chnspec/) | ours | rung D3 (dev only): the part inside its typed component on the standard robot ports |
 | [driver-computer](https://zacharyyamaoka.github.io/driver-computer/) | ours | `dev` group |
 | [driver-hikrobot](https://zacharyyamaoka.github.io/driver-hikrobot/) | ours | rung D3 (dev only): the typed component on the standard robot ports around the part |
 | [driver-moteus](https://zacharyyamaoka.github.io/driver_moteus/) | ours | `dev` group |
 | [driver-obsbot](https://zacharyyamaoka.github.io/driver_obsbot/) | ours | rung D3 (dev/docs only): the part inside its typed component on the standard robot ports |
-| [driver-realsense](https://zacharyyamaoka.github.io/driver_realsense/) | ours | `dev` group |
+| [driver-realsense](https://zacharyyamaoka.github.io/driver_realsense/) | ours | rung D3 (dev only): the part inside its typed component on the standard robot ports |
+| [robot-component-viz](https://zacharyyamaoka.github.io/robot_component_viz/) | ours | `dev` group |
 | [robot-drivers](https://zacharyyamaoka.github.io/robot_drivers/) | ours | the Protocol each driver satisfies (D3, driver_protocols.py loaded by path, no like_keras); the deprecated component shim (optional extra `component`) |
 | [robot-sdk](https://github.com/zacharyyamaoka/robot_sdk) | ours | dependency |
 <!-- /package-graph:used-by -->

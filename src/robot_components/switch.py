@@ -55,6 +55,15 @@ class SwitchComponent(PartComponent):
     set_state = In("control/SwitchCommand", optional=True)
     set_config = In("control/SwitchConfig", optional=True, fresh=True)
     current_state = Out("control/SwitchState")
+
+    machine = "switch.scxml"  # the part rows + inside operational: on or off, as the device reads it back
+
+    def machine_inputs(self) -> dict[str, Any]:
+        """`switched_on`: SwitchState.on of the last reading (False before the first)."""
+        on = getattr(self.state.current_state, "on", None)
+        if isinstance(on, (tuple, list)):  # WHY both: a multi-switch state carries one flag per name
+            on = on[0] if on else False
+        return {"switched_on": bool(on)}
     current_config = Out("control/SwitchConfig")
 
     def act(self, inputs: dict[str, Any]) -> None:

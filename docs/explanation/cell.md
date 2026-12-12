@@ -50,23 +50,49 @@ flowchart LR
 
 ## The state machine
 
-First match wins. The rows are an SCXML file, [`machines/part_status.scxml`](https://github.com/zacharyyamaoka/robot_components/blob/main/src/robot_components/machines/part_status.scxml), stepped by [robot_state_machine](https://github.com/zacharyyamaoka/robot_state_machine) (PEP 0004); each row's reason is a WHY comment beside it there.
+Every component type has its own machine, a W3C SCXML file in
+[`machines/`](https://github.com/zacharyyamaoka/robot_components/tree/main/src/robot_components/machines), run by
+[robot_state_machine](https://github.com/zacharyyamaoka/robot_state_machine) on a stock statechart engine
+(PEP 0004, 0007). The component holds the machine's state in `state.sm_state`. Each step it gives the machine its
+context: the part inputs below, plus the type's own (`machine_inputs()`). The machine answers with its next state.
 
-| # | When | Status |
+| Machine | Type's own inputs | States inside the five boxes (beyond the part's) |
 |---|---|---|
-| 1 | the driver's `status()` raised, or said something outside `std.MODES` | `offline` |
-| 2 | the driver says `offline` | `offline` |
-| 3 | the driver says `initialization` or `software_update` | the driver's |
-| 4 | the core raised this step (a read that failed) | `offline` |
-| 5 | the last status was `offline` (this step is clean) | `initialization` |
-| 6 | `control` is disabled | `maintenance` |
-| 7 | the driver says `maintenance` | `maintenance` |
-| 8 | the diagnostics were never evaluated | `initialization` |
-| 9 | otherwise, whatever the diagnostics' level | `operational` |
+| `part.scxml` (any part: IMU, computer, ...) | — | — |
+| `servo.scxml` | `fault_code` (ServoState.fault) | maintenance › `faulted` |
+| `camera.scxml` (colour, hyperspectral) | `color_enabled` | operational › `streaming`, `stream_off` |
+| `rgbd_camera.scxml` | `color_enabled`, `depth_enabled` | operational › `streaming`, `colour_only`, `depth_only`, `stream_off` |
+| `can_bus.scxml` | `bus_state` (CanBusStatus.state) | operational › `active`, `error_warning`, `error_passive`; offline › `bus_off` |
+| `conveyor.scxml` | `moving` | operational › `running`, `stopped` |
+| `switch.scxml` | `switched_on` | operational › `on`, `off` |
+| `robot.scxml` (the whole robot) | counts of parts by status, `homed`, `homing`, `busy` | initialization › `parts_starting`, `needs_homing`, `homing`; operational › `idle`, `busy`; ... |
 
-A diagnostics `warn` or `error` never changes the status: robot_msgs' modes are readiness, not severity, and the
-record's level says how bad it is. The status publishes when it changes (or on `get_status`), and a change also
-publishes a fresh diagnostics record, because the record carries the mode.
+**The status is the box.** Each machine puts its states inside five boxes named for robot_msgs `std.MODES`
+(initialization, operational, maintenance, software_update, offline). The published `status` is the box the state
+sits in, so states can be fine-grained inside (`faulted`, `bus_off`) while every consumer still reads the same five
+readiness words.
+
+**Lazy (the default).** `status` is published only when the box changes, plus on `get_status`. The ~1 Hz
+DiagnosticRecord carries the same mode as its heartbeat, so a consumer that joins late still learns it. A change of
+state *inside* a box (`streaming` → `stream_off`) is visible in `current_state`'s `sm_state` and is not a status change.
+
+The part rows, the same in every part machine, are PEP 0003's table. First match wins:
+
+| # | When | Goes to (box › state) |
+|---|---|---|
+| 1 | the driver's `status()` raised, or said something outside `std.MODES` | offline › `unreachable` |
+| 2 | the driver says `offline` | offline › `unreachable` |
+| 3 | the driver says `initialization` or `software_update` | initialization › `starting`, software_update › `updating` |
+| 4 | the core raised this step (a read that failed) | offline › `read_failed` |
+| 5 | the last state was in offline (this step is clean) | initialization › `restarting` |
+| 6 | `control` is disabled | maintenance › `disabled` |
+| 7 | the driver says `maintenance` | maintenance › `serviced` |
+| 8 | the diagnostics were never evaluated | initialization › `awaiting_diagnostics` |
+| 9 | otherwise, whatever the diagnostics' level | operational › `ready` (or the type's own) |
+
+A type's own rows sit between them (a servo's fault comes after 7; a bus-off after 4). A diagnostics `warn` or `error`
+never changes the status: robot_msgs' modes are readiness, not severity, and the record's level says how bad it is.
+`tests/test_status_machine.py` checks every part machine against the PEP 0003 table on all 840 input combinations.
 
 ## Control
 

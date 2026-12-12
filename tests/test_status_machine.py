@@ -1,14 +1,18 @@
-"""The cell's status machine as an SCXML file answers exactly what the 9-row code table answered (PEP 0004).
+"""Every standard machine (machines/*.scxml) answers PEP 0003's table, and the robot machine rolls parts up.
 
 The ruler is frozen: `table_as_code` below is status.py's `transition` as it was at 28bdc63 (PEP 0003), copied
-verbatim. The SCXML machine must agree with it on every combination of its inputs, not on a sample.
+verbatim. Each PART machine must agree with it on every combination of the part inputs (its own inputs at their
+defaults), not on a sample, and must carry the same part rows in the same order.
 """
 
 import itertools
 
+import pytest
 from robot_msgs.std.diagnostic_record import LEVELS, MODES
 
-from robot_components.status import PART_STATUS, PART_STATUS_FILE, transition
+from robot_components.status import MACHINES, machine, part_inputs, robot_inputs, step, transition
+
+PART_MACHINES = sorted(path.name for path in MACHINES.glob("*.scxml") if path.name != "robot.scxml")
 
 
 DRIVER_OWNED = ("initialization", "software_update")
@@ -61,19 +65,62 @@ def table_as_code(previous_status: str, *, error: bool, diagnostics_level: str, 
     return "operational"
 
 
-def test_the_machine_is_the_table_on_every_input():
-    previous = ("", *MODES)
-    drivers = (None, "bogus", *MODES)
+
+def every_part_input():
+    for prev, error, level, enabled, driver in itertools.product(("", *MODES), (False, True), ("unknown", *LEVELS),
+                                                                 (True, False), (None, "bogus", *MODES)):
+        yield prev, dict(error=error, diagnostics_level=level, control_enabled=enabled, driver_status=driver)
+
+
+def test_transition_is_the_table_on_every_input():
     checked = 0
-    for prev, error, level, enabled, driver in itertools.product(previous, (False, True), ("unknown", *LEVELS),
-                                                                 (True, False), drivers):
-        kwargs = dict(error=error, diagnostics_level=level, control_enabled=enabled, driver_status=driver)
+    for prev, kwargs in every_part_input():
         assert transition(prev, **kwargs) == table_as_code(prev, **kwargs), (prev, kwargs)
         checked += 1
-    assert checked == len(previous) * 2 * (1 + len(LEVELS)) * 2 * len(drivers)
+    assert checked == 6 * 2 * 5 * 2 * 7
 
 
-def test_the_machine_states_are_robot_msgs_modes():
-    assert set(PART_STATUS.states) == set(MODES)
-    assert PART_STATUS.check() == []
-    assert PART_STATUS_FILE.name == "part_status.scxml"
+@pytest.mark.parametrize("name", PART_MACHINES)
+def test_every_part_machine_is_the_table_when_its_own_inputs_rest(name):
+    """Its status (the box its state sits in) matches the table, starting from each box's first state."""
+    loaded = machine(name)
+    for prev, kwargs in every_part_input():
+        _, status = step(loaded, prev, part_inputs(**kwargs))
+        assert status == table_as_code(prev, **kwargs), (name, prev, kwargs)
+
+
+@pytest.mark.parametrize("name", PART_MACHINES)
+def test_every_part_machine_carries_the_part_rows_in_order(name):
+    """The rows common to every part are the same conds in the same order (each type's own rows may sit between)."""
+    base = [(row.cond, row.target) for row in machine("part.scxml").transitions]
+    rows = [(row.cond, row.target) for row in machine(name).transitions]
+    positions = [rows.index(row) for row in base if row != (None, "ready")]
+    assert positions == sorted(positions), name
+    assert machine(name).check() == []
+    assert {machine(name).box_of(state) for state in machine(name).states} == set(MODES)
+
+
+def test_type_rows():
+    servo, camera, rgbd, bus = (machine(n) for n in ("servo.scxml", "camera.scxml", "rgbd_camera.scxml",
+                                                      "can_bus.scxml"))
+    ok = part_inputs(driver_status="operational", diagnostics_level="ok")
+    assert step(servo, "ready", {**ok, "fault_code": 33}) == ("faulted", "maintenance")
+    assert step(servo, "faulted", ok) == ("ready", "operational"), "a cleared fault is ready again"
+    assert step(camera, "streaming", {**ok, "color_enabled": False}) == ("stream_off", "operational")
+    assert step(rgbd, "streaming", {**ok, "depth_enabled": False}) == ("colour_only", "operational")
+    assert step(bus, "active", {**ok, "bus_state": "bus_off"}) == ("bus_off", "offline")
+    assert step(bus, "bus_off", ok) == ("restarting", "initialization"), "back from bus-off is a restart"
+    assert step(bus, "restarting", {**ok, "bus_state": "passive"}) == ("error_passive", "operational")
+
+
+def test_the_robot_is_as_ready_as_its_least_ready_part():
+    robot = machine("robot.scxml")
+    ready = {"arm.j1": "operational", "arm.j2": "operational", "cam": "operational"}
+    assert step(robot, "", robot_inputs(ready)) == ("needs_homing", "initialization")
+    assert step(robot, "", robot_inputs(ready, homing=True)) == ("homing", "initialization")
+    assert step(robot, "", robot_inputs(ready, homed=True)) == ("idle", "operational")
+    assert step(robot, "idle", robot_inputs(ready, homed=True, busy=True)) == ("busy", "operational")
+    faulted = {**ready, "arm.j2": "maintenance"}
+    assert step(robot, "busy", robot_inputs(faulted, homed=True)) == ("part_in_maintenance", "maintenance")
+    gone = {**faulted, "cam": "offline"}
+    assert step(robot, "busy", robot_inputs(gone, homed=True)) == ("part_offline", "offline")

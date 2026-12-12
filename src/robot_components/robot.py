@@ -151,7 +151,10 @@ class RobotComponent(Component):
         current_config: Any = None  # the last config read back (what is in effect)
         config_generation: int = 0  # how many set_configs changed something (applied or restarted)
         diagnostics: Any = None  # the last DiagnosticRecord computed
-        status: str = ""  # the last status
+        status: str = ""  # the last status (the std.MODES box sm_state sits in)
+        # WHY kept here (Zach, 2026-12-11: "the robot component would hold the state machine state basically in a
+        # thing. We can call it like SM state"): the machine is pure, so its whole memory is this one string.
+        sm_state: str = ""  # the state machine's state (machines/<type>.scxml), e.g. "faulted"; "" before the first step
         refusal: str = ""  # this step's refused set_config or set_state, "" when none
         control_enabled: bool = True  # the `control` input as last received (enabled until a False arrives)
         finding: Any = None  # the newest finding a software step returned (a part diagnoses its spec instead)
@@ -221,6 +224,14 @@ class RobotComponent(Component):
     def read_status(self) -> str:
         """robot_msgs std.MODES."""
         return "operational"
+
+    machine: str = "part.scxml"
+    """The component's state machine: a file in robot_components/machines (or a path). A type names its own."""
+
+    def machine_inputs(self) -> dict[str, Any]:
+        """The type's own context for its machine, beyond the part inputs (error, diagnostics, control, driver
+        status) every machine reads: e.g. a servo's fault code. Read from what the component already holds."""
+        return {}
 
     def run_utility(self, name: str, *, dry_run: bool) -> Any:
         """Run a named utility (an object with name, ok, message, dry_run, values); KeyError when there is none."""
@@ -531,17 +542,20 @@ class RobotComponent(Component):
         return self.state.diagnostics.level if self.state.diagnostics is not None else "unknown"
 
     def _status(self, publish: set[str], *, error: BaseException | None, level: str) -> str | None:
-        """The State Machine box's shell: feed `transition` and publish its status when it changed or was asked for."""
+        """The State Machine box's shell: give the machine its context, keep its state in `state.sm_state`, and
+        publish `status` lazily: only when the box changed, or when a get_status asked for it."""
         # WHY imported here (like_keras A75): the status machine needs python-statemachine, and importing this package
         # must not (the hardware tree, robot_components.hardware, is used where it is not installed)
-        from robot_components.status import transition
+        from robot_components.status import machine, part_inputs, step
 
         driver_status, raised = self._call("status", self.read_status, refusal=False)
-        status = transition(self.state.status, error=error is not None, diagnostics_level=level,
-                            control_enabled=self.state.control_enabled,
-                            driver_status=None if raised is not None else driver_status)
+        inputs = part_inputs(error=error is not None, diagnostics_level=level,
+                             control_enabled=self.state.control_enabled,
+                             driver_status=None if raised is not None else driver_status)
+        sm_state, status = step(machine(self.machine), self.state.sm_state or self.state.status,
+                                {**inputs, **self.machine_inputs()})
         changed = status != self.state.status
-        self.state.status = status
+        self.state.sm_state, self.state.status = sm_state, status
         return status if changed or "status" in publish else None
 
     def _expected_period(self) -> float:

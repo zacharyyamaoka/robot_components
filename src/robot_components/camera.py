@@ -52,6 +52,12 @@ class CameraComponent(PartComponent):
     set_config = In("sensor/CameraConfig", optional=True, fresh=True)
     current_state = Out("sensor/Image")
     current_config = Out("sensor/CameraConfig")
+
+    machine = "camera.scxml"  # the part rows + inside operational: streaming or stream_off (off on purpose)
+
+    def machine_inputs(self) -> dict[str, Any]:
+        """`color_enabled`: the config in effect does not say colour is off (None counts as on)."""
+        return {"color_enabled": getattr(self.state.current_config, "color_enabled", None) is not False}
     camera_info = Out("sensor/CameraInfo")
 
     def activate(self) -> None:
@@ -97,6 +103,14 @@ class RgbdCameraComponent(CameraComponent):
         dx: RgbdCameraDiagnostics = RgbdCameraDiagnostics()
 
     depth = Out("sensor/Image")
+
+
+    machine = "rgbd_camera.scxml"  # the camera's, plus depth: streaming / colour_only / depth_only / stream_off
+
+    def machine_inputs(self) -> dict[str, Any]:
+        """The camera's, plus `depth_enabled`: the config in effect does not say depth is off (None counts as on)."""
+        return {**super().machine_inputs(),
+                "depth_enabled": getattr(self.state.current_config, "depth_enabled", None) is not False}
 
     def depth_off(self) -> bool:
         """The depth stream is off on purpose: the config in effect says `depth_enabled` False."""
