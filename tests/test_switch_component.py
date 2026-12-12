@@ -4,7 +4,7 @@ Frozen before the implementation (2026-12-10); the implementer does not edit it.
 
 - `SwitchComponent(PartComponent)` is an actuator: it adds `set_state` (a robot_msgs SwitchCommand) to RobotComponent's
   ports, as ServoComponent and ConveyorComponent do; `current_state` is a SwitchState; `set_config` / `current_config`
-  carry robot_msgs' SwitchSettings, typed (robot_msgs has them since 0.35).
+  carry robot_msgs' SwitchConfig, typed (robot_msgs has them since 0.35).
 - `SwitchDriver` is its Protocol; `SwitchDiagnostics` its diagnostics spec.
 - `set_state` is latest: the last command is re-sent every step, which under a board watchdog is the keep-alive
   (robot_drivers PEP 0003, decision 4).
@@ -31,7 +31,7 @@ source = pathlib.Path(os.environ.get("DRIVER_IOT_RELAY_SRC", pathlib.Path.home()
 if source.is_dir() and str(source) not in sys.path:
     sys.path.insert(0, str(source))
 
-from robot_msgs.control import SwitchCommand, SwitchSettings, SwitchState  # noqa: E402
+from robot_msgs.control import SwitchCommand, SwitchConfig, SwitchState  # noqa: E402
 
 import robot_components as rc  # noqa: E402
 from robot_components.driver_protocols import missing_calls  # noqa: E402
@@ -120,7 +120,7 @@ def test_one_update_reads_the_switch_with_ok_diagnostics(make):
         out = rc.SwitchComponent(driver=driver).update()
         assert isinstance(out.current_state, SwitchState) and out.current_state.name == ("lamps",)
         assert out.current_state.on is False
-        assert isinstance(out.current_config, SwitchSettings)
+        assert isinstance(out.current_config, SwitchConfig)
         assert out.diagnostics is not None and out.diagnostics.level == "ok", out.diagnostics
     finally:
         close(driver)
@@ -145,8 +145,8 @@ def test_set_config_sets_the_watchdog_and_current_config_reads_it_back(make):
     driver = make()
     try:
         lamps = rc.SwitchComponent(driver=driver)
-        out = lamps.update(set_config=SwitchSettings(watchdog_timeout=10.0))
-        assert isinstance(out.current_config, SwitchSettings)
+        out = lamps.update(set_config=SwitchConfig(watchdog_timeout=10.0))
+        assert isinstance(out.current_config, SwitchConfig)
         assert out.current_config.watchdog_timeout == 10.0
     finally:
         close(driver)

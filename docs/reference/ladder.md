@@ -22,7 +22,7 @@ Where every stock type stands today (`tests/test_component_ladder.py`, 2026-12-1
 | component | C0 | C1 | C2 |
 |---|---|---|---|
 | servo, camera rgb, camera rgbd, switch, can_bus | pass | pass | pass |
-| conveyor | pass | pass | expected fail: `current_config` (robot_drivers' ConveyorSettings) is an `object` port, which does not cross like_keras' wire |
+| conveyor | pass | pass | expected fail: `current_config` (robot_drivers' ConveyorConfig) is an `object` port, which does not cross like_keras' wire |
 | camera hyperspectral | pass | pass | expected fail: `current_state` (robot_drivers' SpectralFrame) is an `object` port, same reason |
 | gripper (generated wrapper) | pass | pass | skip: no typed component, so RobotDx has no way to it |
 

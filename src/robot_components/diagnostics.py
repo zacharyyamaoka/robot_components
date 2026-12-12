@@ -53,7 +53,7 @@ CONVEYOR_HZ = 50.0
 class ConveyorDiagnostics(Diagnostics):
     """A conveyor's live diagnostics from its robot_msgs ``JointState`` readings (travel m, speed m/s): is it answering, and
     is its stamp moving. WHY no rate or effort task: a belt's loop rate is its host's, and its drive force has no cap in the
-    reading to judge it against (ConveyorSettings caps speed and acceleration only)."""
+    reading to judge it against (ConveyorConfig caps speed and acceleration only)."""
 
     heartbeat: Heartbeat | None = Heartbeat(limits=at_most(STALE_ERROR_S, warn=GAP_FACTOR / CONVEYOR_HZ), limits_from="proposed")
     stamp: Staleness | None = Staleness(source="header.stamp", limits=at_most(STALE_ERROR_S, warn=GAP_FACTOR / CONVEYOR_HZ),

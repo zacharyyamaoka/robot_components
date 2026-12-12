@@ -13,9 +13,9 @@
 A belt is an actuator, so it has the servo's `set_state` (latest: the newest speed is applied every step, as the board's
 watchdog wants a frame every cycle). A refusal (a read-only part, a finite position, a latched fault) is held in
 `state.refusal` and logged, never raised. Its settings (`set_config` / `current_config`) are robot_drivers'
-ConveyorSettings (max_speed, acceleration).
+ConveyorConfig (max_speed, acceleration).
 
-WHY `set_config` / `current_config` stay RobotComponent's untyped ports (`object`): ConveyorSettings is robot_drivers'
+WHY `set_config` / `current_config` stay RobotComponent's untyped ports (`object`): ConveyorConfig is robot_drivers'
 type, not a robot_msgs message, and this package's runtime depends on robot_msgs alone (docs/peps/0002). Type them when
 robot_msgs carries a conveyor's settings.
 

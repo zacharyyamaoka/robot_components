@@ -20,7 +20,7 @@ How a driver's part type is found (the rule robot_drivers' `contract_of` used, p
 - **Typed rows by robot_msgs config type + kind** (`TYPED`): servo, the three cameras, the light switch and the CAN
   bus need nothing beyond robot_msgs to be recognised.
 - **Otherwise the outside's own Contract, declared beside its settings type**: a settings dataclass that is not a
-  robot_msgs message (robot_drivers' ConveyorSettings, GripperSettings, ...) lives in the module that declares its
+  robot_msgs message (robot_drivers' ConveyorConfig, GripperConfig, ...) lives in the module that declares its
   part type's Contract (robot_drivers.conveyor's CONVEYOR). That module is already loaded (the driver just returned an
   instance of it), so it is read from `sys.modules`, never imported: robot_components does not import robot_drivers
   (tests/test_import_direction.py). A key in `COMPONENT_CLASS` goes in its class (the conveyor); any other goes in

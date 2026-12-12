@@ -9,7 +9,7 @@ component computed from the driver's state: the robot domain's health ("dx"; lik
 
 import matplotlib.pyplot as plt
 import numpy as np
-from robot_msgs.control import ServoCommand, ServoSettings, ServoState
+from robot_msgs.control import ServoCommand, ServoConfig, ServoState
 from robot_msgs.std import Header
 
 from robot_components import ServoComponent
@@ -36,7 +36,7 @@ class FirstOrderServo:
         return "operational"
 
     def settings(self):
-        return ServoSettings(max_effort=2.0, max_velocity=50.0, watchdog_timeout=0.1)
+        return ServoConfig(max_effort=2.0, max_velocity=50.0, watchdog_timeout=0.1)
 
     def configure(self, changes):
         return self.settings()

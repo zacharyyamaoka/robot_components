@@ -28,7 +28,7 @@ os.environ.setdefault("BAM_LANE_NO_DEVICES", "1")
 
 import robot_drivers as rd  # noqa: E402
 from robot_drivers.can_bus import IdealCanBus  # noqa: E402
-from robot_msgs.sensor import CameraSettings  # noqa: E402
+from robot_msgs.sensor import CameraConfig  # noqa: E402
 
 import robot_components as rc  # noqa: E402
 
@@ -131,5 +131,5 @@ def test_a_camera_kind_with_robot_msgs_settings_needs_no_robot_drivers_contract(
     """The typed rows are robot_msgs settings types (+ kind): a plain-Python camera that never imports robot_drivers
     still lands in its class."""
     camera = rd.IdealCamera("front", "rgbd")
-    assert type(camera.settings()) is CameraSettings
+    assert type(camera.settings()) is CameraConfig
     assert type(rc.component(camera)) is rc.RgbdCameraComponent

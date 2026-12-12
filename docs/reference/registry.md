@@ -6,13 +6,13 @@ and `register` adds your own ([Write your own component](../how-to/write-your-ow
 
 | part type (contract key) | component | driver Protocol (`driver_protocols.PROTOCOLS`) | recognised by |
 |---|---|---|---|
-| `servo` | `ServoComponent` | `ServoDriver` | robot_msgs `ServoSettings` |
-| `camera/rgb` | `CameraComponent` | `CameraDriver` | robot_msgs `CameraSettings` + `kind = "rgb"` |
-| `camera/rgbd` | `RgbdCameraComponent` | `CameraDriver` | robot_msgs `CameraSettings` + `kind = "rgbd"` |
-| `camera/hyperspectral` | `HyperspectralCameraComponent` | `CameraDriver` | robot_msgs `CameraSettings` + `kind = "hyperspectral"` |
-| `conveyor` | `ConveyorComponent` | `ConveyorDriver` | the Contract declared beside robot_drivers' `ConveyorSettings` |
-| `switch/light` | `SwitchComponent` | `SwitchDriver` | robot_msgs `SwitchSettings` + `kind = "light"` |
-| `can_bus` | `CanBusComponent` | `CanBusDriver` | robot_msgs `CanBusSettings` |
+| `servo` | `ServoComponent` | `ServoDriver` | robot_msgs `ServoConfig` |
+| `camera/rgb` | `CameraComponent` | `CameraDriver` | robot_msgs `CameraConfig` + `kind = "rgb"` |
+| `camera/rgbd` | `RgbdCameraComponent` | `CameraDriver` | robot_msgs `CameraConfig` + `kind = "rgbd"` |
+| `camera/hyperspectral` | `HyperspectralCameraComponent` | `CameraDriver` | robot_msgs `CameraConfig` + `kind = "hyperspectral"` |
+| `conveyor` | `ConveyorComponent` | `ConveyorDriver` | the Contract declared beside robot_drivers' `ConveyorConfig` |
+| `switch/light` | `SwitchComponent` | `SwitchDriver` | robot_msgs `SwitchConfig` + `kind = "light"` |
+| `can_bus` | `CanBusComponent` | `CanBusDriver` | robot_msgs `CanBusConfig` |
 | any other (gripper, encoder, compute, ...) | `hardware.ContractPart` (generated) | `PartDriver` | the Contract declared beside its settings type |
 
 Why the settings type and not the Protocol alone: a servo, a conveyor and a gripper answer the same calls; what tells

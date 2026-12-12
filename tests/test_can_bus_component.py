@@ -4,11 +4,11 @@ Frozen before the implementation (2026-12-10); the implementer does not edit it.
 
 - `CanBusComponent(PartComponent)` is read-only: a bus adapter is a sensor of the bus it serves (the servos own the
   frames), so it adds no port to RobotComponent's standard ones, `set_state` least of all. `current_state` is a
-  robot_msgs CanBusStatus; `set_config` / `current_config` carry robot_msgs' CanBusSettings, typed (the contract has
+  robot_msgs CanBusStatus; `set_config` / `current_config` carry robot_msgs' CanBusConfig, typed (the contract has
   settings: bitrates, FD, termination).
 - `CanBusDriver` is its Protocol; its diagnostics spec is robot_diagnostics' `CanBusDiagnostics` (bus state from ISO
   11898-1 fault confinement; the error counters as readings), re-exported, never a copy.
-- A driver whose settings are not CanBusSettings is refused at activate.
+- A driver whose settings are not CanBusConfig is refused at activate.
 - robot_drivers' D3 ruler (`robot_drivers.component.check_component`) puts a CAN bus in CanBusComponent and passes.
 
 Twins only (BAM_LANE_NO_DEVICES=1). The fdcanusb's twin runs in driver_moteus' own D3 test
@@ -27,7 +27,7 @@ import pytest
 os.environ.setdefault("BAM_LANE_NO_DEVICES", "1")
 
 import robot_diagnostics  # noqa: E402
-from robot_msgs.control import CanBusSettings, CanBusStatus  # noqa: E402
+from robot_msgs.control import CanBusConfig, CanBusStatus  # noqa: E402
 
 import robot_components as rc  # noqa: E402
 from robot_components.driver_protocols import missing_calls  # noqa: E402
@@ -71,7 +71,7 @@ def test_one_update_reads_the_bus_with_ok_diagnostics():
     out = rc.CanBusComponent(driver=IdealCanBus("can0")).update()
     assert isinstance(out.current_state, CanBusStatus) and out.current_state.state == "active"
     assert out.current_state.nominal_bitrate == 1e6 and out.current_state.data_bitrate == 5e6
-    assert isinstance(out.current_config, CanBusSettings) and out.current_config.fd is True
+    assert isinstance(out.current_config, CanBusConfig) and out.current_config.fd is True
     assert out.diagnostics is not None and out.diagnostics.level == "ok", out.diagnostics
 
 
@@ -85,15 +85,15 @@ def test_a_bus_off_reading_turns_the_diagnostics_to_error():
 
 def test_set_config_changes_the_bitrate_and_current_config_reads_it_back():
     bus = rc.CanBusComponent(driver=IdealCanBus("can0"))
-    out = bus.update(set_config=CanBusSettings(nominal_bitrate=5e5))
-    assert isinstance(out.current_config, CanBusSettings)
+    out = bus.update(set_config=CanBusConfig(nominal_bitrate=5e5))
+    assert isinstance(out.current_config, CanBusConfig)
     assert out.current_config.nominal_bitrate == 5e5
     assert bus.state.refusal == ""
 
 
 def test_a_refused_setting_is_held_not_raised_and_the_bus_keeps_its_old_one():
     bus = rc.CanBusComponent(driver=IdealCanBus("can0"))
-    out = bus.update(set_config=CanBusSettings(nominal_bitrate=2e6))  # above CAN's 1 Mbit/s arbitration ceiling
+    out = bus.update(set_config=CanBusConfig(nominal_bitrate=2e6))  # above CAN's 1 Mbit/s arbitration ceiling
     assert bus.state.refusal != ""
     assert out.current_state.nominal_bitrate == 1e6
 

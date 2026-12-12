@@ -24,7 +24,7 @@ import uuid
 import like_keras as lk
 import numpy as np
 import pytest
-from robot_msgs.control import ServoCommand, ServoSettings, ServoState
+from robot_msgs.control import ServoCommand, ServoConfig, ServoState
 from robot_msgs.interaction import CommandRequest
 from robot_msgs.sensor import Image, RgbdFrame
 from robot_msgs.std import DiagnosticRecord, Header
@@ -54,7 +54,7 @@ class RecordingServo:
         self.commands, self.configured, self.ran = [], [], []
         self.next = dict(position=0.0, velocity=0.0, effort=0.0, temperature=30.0, fault=0)
         self.mode, self.read_error = "operational", None
-        self._settings = ServoSettings(max_effort=2.0, max_velocity=3.0, watchdog_timeout=0.1)
+        self._settings = ServoConfig(max_effort=2.0, max_velocity=3.0, watchdog_timeout=0.1)
 
     def read(self):
         if self.read_error is not None:
@@ -168,7 +168,7 @@ def test_control_is_a_standard_bool_input_that_defaults_to_enabled():
 def test_disabled_the_component_never_commands_its_driver_but_still_reads_and_diagnoses():
     driver = RecordingServo()
     servo = pt.ServoComponent(driver=driver)
-    out = servo.update(control=False, set_state=hold(), set_config=ServoSettings(max_effort=1.0))
+    out = servo.update(control=False, set_state=hold(), set_config=ServoConfig(max_effort=1.0))
     assert driver.commands == [] and driver.configured == []
     assert "control is disabled" in servo.state.refusal
     assert isinstance(out.current_state, ServoState), "reads still run"
@@ -212,7 +212,7 @@ def test_each_spec_is_plain_frozen_data(spec_type):
         assert not callable(getattr(spec, field.name)), field.name
 
 
-SETTINGS = ServoSettings(max_effort=2.0, max_velocity=3.0)
+SETTINGS = ServoConfig(max_effort=2.0, max_velocity=3.0)
 
 
 def servo_reading(stamp: float = 1.0, **values) -> ServoState:

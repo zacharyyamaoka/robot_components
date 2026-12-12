@@ -62,7 +62,7 @@ def test_the_levels():
 
 # WHY strict xfails, added after the freeze (2026-12-11, measured): a port typed `object` cannot be read over like_keras'
 # wire (the client's decode needs a dataclass schema: "must be called with a dataclass type or instance"). The conveyor's
-# current_config is robot_drivers' ConveyorSettings and the hyperspectral camera's current_state is robot_drivers'
+# current_config is robot_drivers' ConveyorConfig and the hyperspectral camera's current_state is robot_drivers'
 # SpectralFrame, neither a robot_msgs message, so both components declare them untyped and RobotDx cannot read them.
 # The fix is a robot_msgs message for each (robot_drivers PEP 0005 proposes one for the cube); strict, so it turns red
 # the day it passes.

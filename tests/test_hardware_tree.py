@@ -45,9 +45,9 @@ for extra in (ROBOT_MODELS / "src", ROBOT_MODELS / "tests", ROBOT_DRIVERS / "src
         sys.path.insert(0, str(extra))
 
 import robot_models.interfaces as rm  # noqa: E402
-from robot_msgs.control import ServoCommand, ServoState  # noqa: E402
+from robot_msgs.control import ServoCommand, ServoConfig, ServoState  # noqa: E402
 from robot_msgs.interaction import CommandRequest, UserResponse  # noqa: E402
-from robot_msgs.sensor import CameraSettings, Image  # noqa: E402
+from robot_msgs.sensor import CameraConfig, Image  # noqa: E402
 from robot_msgs.std import DiagnosticRecord, Header  # noqa: E402
 
 import like_keras as lk  # noqa: E402
@@ -139,7 +139,7 @@ class Spy:
     whether the component passed the part's own answers on untouched."""
 
     simulated = True
-    settings_type = rm.ServoSettings
+    settings_type = ServoConfig
     command_type = ServoCommand
 
     def __init__(self, name="j1"):
@@ -166,12 +166,12 @@ class Spy:
 
     def settings(self):
         self._note("settings")
-        self.last_settings = rm.ServoSettings(max_effort=3.0)
+        self.last_settings = ServoConfig(max_effort=3.0)
         return self.last_settings
 
     def configure(self, changes):
         self._note("configure", changes)
-        self.last_settings = rm.ServoSettings(max_effort=changes.max_effort)
+        self.last_settings = ServoConfig(max_effort=changes.max_effort)
         return self.last_settings
 
     def utilities(self):
@@ -199,7 +199,7 @@ def test_every_output_is_the_parts_own_answer_untouched():
     out = leaf.update(command=command)
     assert ("command", (command,), {}) in spy.calls and out.read is spy.last_read and out.diagnostics is spy.last_diag
     assert out.settings is spy.last_settings, "the first step publishes the settings as they read"
-    changes = rm.ServoSettings(max_effort=2.0)
+    changes = ServoConfig(max_effort=2.0)
     out = leaf.update(configure=changes)
     assert ("configure", (changes,), {}) in spy.calls and out.settings is spy.last_settings
     assert out.settings.max_effort == 2.0
@@ -334,8 +334,8 @@ class Driver(lk.Component):
 class Tuner(lk.Component):
     """Sets the camera's exposure once and keeps the settings it reads back."""
 
-    settings = lk.In(CameraSettings, fresh=True)
-    configure = lk.Out(CameraSettings)
+    settings = lk.In(CameraConfig, fresh=True)
+    configure = lk.Out(CameraConfig)
 
     def activate(self):
         self.seen, self.sent = [], False
@@ -346,7 +346,7 @@ class Tuner(lk.Component):
         if self.sent:
             return None
         self.sent = True
-        return CameraSettings(exposure_time=0.004)
+        return CameraConfig(exposure_time=0.004)
 
 
 def script(hw, seconds: float = 1.5):
@@ -425,7 +425,7 @@ def test_ports_without_a_wire_layout_stay_off_the_socket_and_are_named():
     try:
         sheet = core.describe()
         assert "arm__j1__read" in sheet["exposed"] and "front_camera__settings" in sheet["exposed"]
-        # WHY exposed now (robot_drivers PEP 0003): ServoSettings became robot_msgs' message, so it has a wire layout.
+        # WHY exposed now (robot_drivers PEP 0003): ServoConfig became robot_msgs' message, so it has a wire layout.
         assert "arm__j1__settings" in sheet["exposed"]
         assert "front_camera__read" not in sheet["exposed"], "the codec drops an Image's dtype and shape"
         left = lkp.off_the_socket(core)

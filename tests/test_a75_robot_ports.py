@@ -38,7 +38,7 @@ import like_keras as lk  # noqa: E402
 import robot_models.interfaces as rm  # noqa: E402
 from robot_msgs.control import ServoCommand, ServoState  # noqa: E402
 from robot_msgs.interaction import CommandRequest, UserResponse  # noqa: E402
-from robot_msgs.sensor import CameraSettings  # noqa: E402
+from robot_msgs.sensor import CameraConfig  # noqa: E402
 from robot_msgs.std import DiagnosticRecord, Header, LogRecord, Metrics  # noqa: E402
 
 from robot_components import RobotComponent  # noqa: E402
@@ -255,8 +255,8 @@ class Driver(lk.Component):
 
 
 class Tuner(lk.Component):
-    settings = lk.In(CameraSettings, fresh=True)
-    configure = lk.Out(CameraSettings)
+    settings = lk.In(CameraConfig, fresh=True)
+    configure = lk.Out(CameraConfig)
 
     def activate(self):
         self.seen, self.sent = [], False
@@ -267,7 +267,7 @@ class Tuner(lk.Component):
         if self.sent:
             return None
         self.sent = True
-        return CameraSettings(exposure_time=0.004)
+        return CameraConfig(exposure_time=0.004)
 
 
 def script(hw):

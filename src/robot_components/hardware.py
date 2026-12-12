@@ -645,7 +645,7 @@ _ATTACHED: dict[tuple[str, str, str, str], type] = {}
 
 def _port_type(name: str) -> Any:
     """A datasheet type name as a port type: a robot_msgs name as it is; `python:module.Name` as that class when this
-    process can import it (so a port of the script's own ServoSettings wires to it), else a stand-in that only names
+    process can import it (so a port of the script's own ServoConfig wires to it), else a stand-in that only names
     it. WHY not refuse: a script without robot_models still drives the robot_msgs ports."""
     if not name.startswith("python:"):
         return name

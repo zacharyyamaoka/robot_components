@@ -23,7 +23,7 @@ type = "robot_msgs.control.ServoState"
 symbols = ["robot_components.driver_protocols.ServoDriver.read"]
 
 [[consumes]]
-type = "robot_msgs.control.ServoSettings"
+type = "robot_msgs.control.ServoConfig"
 symbols = ["robot_components.driver_protocols.ServoDriver.configure"]
 
 [[consumes]]
@@ -31,7 +31,7 @@ type = "robot_msgs.sensor.CameraInfo"
 symbols = ["robot_components.driver_protocols.CameraDriver.camera_info"]
 
 [[consumes]]
-type = "robot_msgs.sensor.CameraSettings"
+type = "robot_msgs.sensor.CameraConfig"
 symbols = ["robot_components.driver_protocols.CameraDriver.configure"]
 
 [[consumes]]
@@ -55,7 +55,7 @@ type = "robot_msgs.control.SwitchState"
 symbols = ["robot_components.driver_protocols.SwitchDriver.read"]
 
 [[consumes]]
-type = "robot_msgs.control.SwitchSettings"
+type = "robot_msgs.control.SwitchConfig"
 symbols = ["robot_components.driver_protocols.SwitchDriver.configure"]
 
 [[produces]]
@@ -63,7 +63,7 @@ type = "robot_msgs.control.SwitchCommand"
 symbols = ["robot_components.driver_protocols.SwitchDriver.command"]
 
 [[produces]]
-type = "robot_msgs.control.SwitchSettings"
+type = "robot_msgs.control.SwitchConfig"
 symbols = ["robot_components.driver_protocols.SwitchDriver.configure"]
 
 [[consumes]]
@@ -71,19 +71,19 @@ type = "robot_msgs.control.CanBusStatus"
 symbols = ["robot_components.driver_protocols.CanBusDriver.read"]
 
 [[consumes]]
-type = "robot_msgs.control.CanBusSettings"
+type = "robot_msgs.control.CanBusConfig"
 symbols = ["robot_components.driver_protocols.CanBusDriver.configure"]
 
 [[produces]]
-type = "robot_msgs.control.CanBusSettings"
+type = "robot_msgs.control.CanBusConfig"
 symbols = ["robot_components.driver_protocols.CanBusDriver.configure"]
 
 [[produces]]
-type = "robot_msgs.control.ServoSettings"
+type = "robot_msgs.control.ServoConfig"
 symbols = ["robot_components.driver_protocols.ServoDriver.configure"]
 
 [[produces]]
-type = "robot_msgs.sensor.CameraSettings"
+type = "robot_msgs.sensor.CameraConfig"
 symbols = ["robot_components.driver_protocols.CameraDriver.configure"]
 
 # The attached HardwareInterface backend (src/robot_components/hardware_interface.py; like_keras's until A75): a pipe

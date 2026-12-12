@@ -50,9 +50,9 @@ for source in SOURCES.values():
 
 import like_keras as lk
 from like_keras.component import type_name
-from robot_msgs.control import ServoCommand, ServoSettings, ServoState
+from robot_msgs.control import ServoCommand, ServoConfig, ServoState
 from robot_msgs.interaction import CommandRequest
-from robot_msgs.sensor import CameraInfo, CameraSettings, Image, RgbdFrame
+from robot_msgs.sensor import CameraInfo, CameraConfig, Image, RgbdFrame
 from robot_msgs.std import DiagnosticRecord, Header
 
 import robot_components as pt
@@ -439,7 +439,7 @@ def test_the_same_camera_component_runs_every_camera_driver(make):
     camera = pt.CameraComponent(driver=make())
     out = camera.update()
     assert isinstance(out.current_state, Image) and out.current_state.data.ndim == 3 and out.current_state.data.shape[2] == 3
-    assert isinstance(out.camera_info, CameraInfo) and isinstance(out.current_config, CameraSettings)
+    assert isinstance(out.camera_info, CameraInfo) and isinstance(out.current_config, CameraConfig)
     assert isinstance(out.diagnostics, DiagnosticRecord) and out.diagnostics.level == "ok", out.diagnostics
     out = camera.update()
     assert out.camera_info is None and out.current_config is None, "optics and settings publish when they may have changed"
@@ -503,7 +503,7 @@ class StateOnlyServo:
     def __init__(self, name="j1"):
         self.name, self.commands, self.stamp = name, [], 0.0
         self.next = dict(position=0.0, velocity=0.0, effort=0.0, temperature=30.0, fault=0)
-        self._settings = ServoSettings(max_effort=2.0, max_velocity=3.0, watchdog_timeout=0.1)
+        self._settings = ServoConfig(max_effort=2.0, max_velocity=3.0, watchdog_timeout=0.1)
 
     def read(self):
         self.stamp += 0.01
@@ -531,7 +531,7 @@ class StateOnlyServo:
     def configure(self, changes):
         if changes.max_effort is not None and changes.max_effort > 5.0:
             raise ValueError(f"max_effort={changes.max_effort} is above its limit 5.0")
-        self._settings = ServoSettings(max_effort=changes.max_effort or self._settings.max_effort,
+        self._settings = ServoConfig(max_effort=changes.max_effort or self._settings.max_effort,
                                        max_velocity=self._settings.max_velocity,
                                        watchdog_timeout=self._settings.watchdog_timeout)
         return self._settings
@@ -627,10 +627,10 @@ def test_a_system_health_walk_never_reads_a_failing_part_as_ok():
 def test_a_refused_configure_is_held_and_logged_never_raised():
     driver = StateOnlyServo()
     servo = pt.ServoComponent(driver=driver)
-    out = servo.update(set_config=ServoSettings(max_effort=9.0))
+    out = servo.update(set_config=ServoConfig(max_effort=9.0))
     assert "above its limit" in servo.state.refusal
     assert out.current_config.max_effort == 2.0, "a refused configure publishes what reads back now"
-    out = servo.update(set_config=ServoSettings(max_effort=1.0))
+    out = servo.update(set_config=ServoConfig(max_effort=1.0))
     assert servo.state.refusal == "" and out.current_config.max_effort == 1.0
 
 
@@ -638,7 +638,7 @@ def test_the_diagnostic_rules_are_pure_functions():
     """The rules are each type's spec (pure data) and robot_diagnostics' pure `observe` / `diagnose` over a plain-data
     dx_state (tests/test_cell.py has the full table); was `servo_finding` / `camera_finding` until the cell's
     diagnostics box, then the placeholder `evaluate` until robot_diagnostics 0.2.0 (2026-12-10)."""
-    spec = pt.ServoComponent.Config().dx.with_settings(ServoSettings(max_effort=2.0, max_velocity=3.0))
+    spec = pt.ServoComponent.Config().dx.with_settings(ServoConfig(max_effort=2.0, max_velocity=3.0))
 
     def rollup(*readings, period=0.02):
         dx_state = pt.initial_state(spec)
@@ -693,7 +693,7 @@ def test_the_component_reaches_the_driver_only_through_its_protocol():
     """No back doors: over a step with every input, the component touched nothing a ServoDriver does not name."""
     driver = Recording()
     servo = pt.ServoComponent(driver=driver)
-    servo.update(set_state=ServoCommand(name=("j1",), position=np.zeros(1)), set_config=ServoSettings(max_effort=1.0),
+    servo.update(set_state=ServoCommand(name=("j1",), position=np.zeros(1)), set_config=ServoConfig(max_effort=1.0),
                  request=request("get_config"))
     servo.update(request=request("identify"))
     seen = driver.__dict__["_seen"] - {"_seen", "next", "stamp", "commands", "_settings"}  # its own body's reads

@@ -92,7 +92,7 @@ class CameraDriver(PartDriver, Protocol):
 class ConveyorDriver(PartDriver, Protocol):
     """A conveyor's driver (robot_drivers' CONVEYOR outside): `read()` -> JointState naming `(name,)` (position = belt travel
     m, velocity = speed m/s), `command(ServoCommand)` a belt speed (velocity mode: a NaN position; `mode=("stop",)` stops
-    it). Its settings are robot_drivers' ConveyorSettings (max_speed, acceleration), not a robot_msgs type.
+    it). Its settings are robot_drivers' ConveyorConfig (max_speed, acceleration), not a robot_msgs type.
 
     WHY a ServoCommand (robot_drivers conveyor.py): robot_msgs has no belt command, and ServoCommand already takes "rad or
     m" and a NaN position ("no position target", moteus velocity mode)."""

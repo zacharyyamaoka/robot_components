@@ -46,8 +46,8 @@ flowchart LR
 | PartComponent | a driver inside, checked against its Protocol at activate, reached only through it | `src/robot_components/part.py` |
 | ServoComponent | a servo: `set_state` (ServoCommand) in, ServoState out, `ServoDiagnostics` | `src/robot_components/servo.py` |
 | ConveyorComponent | a conveyor belt: `set_state` (ServoCommand, velocity mode) in, JointState (m, m/s) out, `ConveyorDiagnostics` | `src/robot_components/conveyor.py` |
-| SwitchComponent | a relay-switched load (a light): `set_state` (SwitchCommand) in, SwitchState out, SwitchSettings (watchdog) on the config ports, the last command re-sent as keep-alive, `SwitchDiagnostics` | `src/robot_components/switch.py` |
-| CanBusComponent | a CAN / CAN-FD adapter's bus (an fdcanusb), read-only: CanBusStatus out, CanBusSettings on the config ports, robot_diagnostics' `CanBusDiagnostics` (bus state; TEC / REC as readings) | `src/robot_components/can_bus.py` |
+| SwitchComponent | a relay-switched load (a light): `set_state` (SwitchCommand) in, SwitchState out, SwitchConfig (watchdog) on the config ports, the last command re-sent as keep-alive, `SwitchDiagnostics` | `src/robot_components/switch.py` |
+| CanBusComponent | a CAN / CAN-FD adapter's bus (an fdcanusb), read-only: CanBusStatus out, CanBusConfig on the config ports, robot_diagnostics' `CanBusDiagnostics` (bus state; TEC / REC as readings) | `src/robot_components/can_bus.py` |
 | CameraComponent, RgbdCameraComponent, HyperspectralCameraComponent | a camera: Image out (+ depth) or a spectral cube, CameraInfo, `CameraDiagnostics` / `RgbdCameraDiagnostics` / `HyperspectralCameraDiagnostics` | `src/robot_components/camera.py` |
 | Diagnostics specs | robot_diagnostics' per-type specs and `observe` / `diagnose`, re-exported; the ~1 Hz cadence (`dx_due`) | `src/robot_components/diagnostics.py` |
 | Status state machine | `transition`: error, diagnostics, control, driver status → std.MODES ([the cell](cell.md)) | `src/robot_components/status.py` |
