@@ -229,7 +229,7 @@ class RobotComponent(Component):
     def runtime_report(self, report: RuntimeReport) -> None:
         """About once a second: hold what the runtime saw for the next diagnostics; publish the metrics; and when the
         component no longer steps (its group stopped, or nothing reaches it), publish the diagnostics here."""
-        self.__dict__["_rc_condition"] = runtime_condition(report)
+        self.__dict__["_rc_condition"] = runtime_condition(report, getattr(self, "period", None))
         self.send("metrics", metrics_message(report))
         steps = report.numbers.get("steps", 0.0)
         idle = steps == self.__dict__.get("_rc_steps")

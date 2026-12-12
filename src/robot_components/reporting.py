@@ -30,17 +30,37 @@ def log_message(record: logging.LogRecord) -> Any:
                      message=record.getMessage())
 
 
-def runtime_condition(report: Any) -> tuple[str, str, str] | None:
+REPORT_WINDOW_S = 1.0  # like_keras reports "about once a second" (CONTRACT §15 A75)
+OVERRUN_WARN_SHARE = 0.01  # skipped ticks above 1 % of the ticks a report expected warn
+
+
+def overrun_is_a_problem(overruns: int, period_s: float | None = None) -> bool:
+    """Skipped ticks as a pattern, not one late tick under ordinary host load.
+
+    WHY (2026-12-11, live on fdcanusb 272813EF): six boards at 99.7 Hz with no gap over 20 ms flickered warn/ok on "1 ticks
+    skipped" at host load ~20; amber is for a real problem only (Zach's UI rule). A single late tick is the part's own max-gap
+    limit's to judge (ServoComponent: warn above 0.06 s). With the tick period known, more than 1 % of the window's ticks warns
+    (100 Hz: 1 skip ok, 2 warn; a 2 Hz part's one skip is half its ticks: warn); without it, two or more."""
+    if overruns <= 0:
+        return False
+    if period_s and period_s > 0:
+        return overruns > OVERRUN_WARN_SHARE * max(1.0, REPORT_WINDOW_S / period_s)
+    return overruns > 1
+
+
+def runtime_condition(report: Any, period_s: float | None = None) -> tuple[str, str, str] | None:
     """What the runtime saw this period (a like_keras RuntimeReport), as (level, code, message), or None: an exception,
-    then a logged error, a stale input, skipped ticks, a warning."""
+    then a logged error, a stale input, skipped ticks (as a pattern: `overrun_is_a_problem`; the count since start stays
+    on the metrics port), a warning. `period_s`: the component's tick period, when known."""
     if report.error:
         return "error", "Exception", report.error
     if report.logged_error:
         return "error", "ErrorLogged", report.logged_error
     if report.stale_inputs:
         return "warn", "InputStale", f"stale: {', '.join(report.stale_inputs)}"
-    if report.overruns:
-        return "warn", "Overrun", f"{report.overruns} ticks skipped"
+    if overrun_is_a_problem(report.overruns, period_s):
+        share = f" ({report.overruns * period_s / REPORT_WINDOW_S:.0%} of this second's ticks)" if period_s else ""
+        return "warn", "Overrun", f"{report.overruns} ticks skipped{share}"
     if report.warning:
         return "warn", "WarningLogged", report.warning
     return None
@@ -69,11 +89,12 @@ class Reports:
         if "metrics" in ports:
             self.send("metrics", metrics_message(report))
         if "diagnostics" in ports:
-            level, code, message = runtime_condition(report) or (
+            level, code, message = runtime_condition(report, getattr(self, "period", None)) or (
                 ("unknown" if report.mode == "initialization" else "ok"), "", "")
             self.send("diagnostics", DiagnosticRecord(
                 header=Header(stamp=report.now), path=report.path, level=level, code=code, message=message,
                 mode=report.mode, expected_period_s=1.0, uptime_s=report.uptime_s, stale_inputs=report.stale_inputs))
 
 
-__all__ = ["SEVERITY", "Reports", "log_message", "metrics_message", "runtime_condition"]
+__all__ = ["OVERRUN_WARN_SHARE", "SEVERITY", "Reports", "log_message", "metrics_message", "overrun_is_a_problem",
+           "runtime_condition"]
