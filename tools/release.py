@@ -1,170 +1,281 @@
-"""Release this package from its pending change fragments (versioning/1 §5).
+#!/usr/bin/env python3
+"""Release this package: pending change fragments in, a version bump + CHANGELOG section + git tag out.
 
-    python tools/release.py --dry-run          # the bump, the notes and the API check; changes nothing
-    python tools/release.py                    # set the version, build CHANGELOG.md, commit `Release X.Y.Z`, tag vX.Y.Z
-    python tools/release.py --push             # ... and push main and the tag (opt-in: a v* tag may publish)
+    python3 tools/release.py --dry-run    # the plan: next version, fragments, API check, the CHANGELOG section
+    python3 tools/release.py              # do it: bump pyproject, towncrier build, commit "Release X.Y.Z", tag vX.Y.Z
+    python3 tools/release.py --push       # ... and push main + the tag
 
-1. changes/<slug>.<type>.md fragments -> the bump: the highest type wins (breaking > added|changed|deprecated > fixed;
-   under 0.x everything moves one place down; trivial bumps nothing). No fragments: nothing to release, exit 0.
-2. API check against tag v<current>: `griffe check` when griffe is available, and `tools/contract.py diff` when the
-   repo has one. A breakage with no `breaking` fragment refuses the release, naming what broke.
-3. pyproject's [project].version, `towncrier build`, commit `Release X.Y.Z`, annotated tag vX.Y.Z.
-4. --push: `git push origin HEAD:main` and the tag. WHY opt-in: where a repo has publish.yml a v* tag uploads to PyPI,
-   and a package release is Zach's call.
-
-Shared verbatim by every package that follows versioning/1 (package_template); edit it there, not here.
+The convention (versioning/1, Zach 2026-12-12): docs/explanation/versioning.md. Stdlib only; towncrier writes the
+CHANGELOG, griffe checks the Python API, git does the rest (all run as subprocesses).
+Template machinery (package_template): fix it in the template, then `copier update`.
 """
 
 from __future__ import annotations
 
 import argparse
-import importlib.util
-import pathlib
 import re
 import shutil
 import subprocess
 import sys
 import tomllib
+from pathlib import Path
 
-ROOT = pathlib.Path(__file__).resolve().parents[1]
-CHANGES = ROOT / "changes"
-TYPES = ("breaking", "added", "changed", "deprecated", "fixed", "trivial")
-# fragment type -> (bump at >= 1.0, bump while 0.x); 0 none, 1 patch, 2 minor, 3 major
-BUMP = {"breaking": (3, 2), "added": (2, 1), "changed": (2, 1), "deprecated": (2, 1), "fixed": (1, 1),
-        "trivial": (0, 0)}
+# WHY absolute(), not resolve(): package_template links its own tools/ to these files; the repo is where the link is.
+ROOT = Path(__file__).absolute().parent.parent
+
+# fragment type -> (bump at >= 1.0, bump while 0.x). The highest pending type sets the release's bump.
+# WHY 0.x shifts every bump down one (SemVer 2.0 §4): under 0.x the minor is the compatibility line, so a breaking
+# change bumps the minor and anything else the patch; dependents pin `>=0.2,<0.3`.
+TYPES = {
+    "breaking": ("major", "minor"),
+    "added": ("minor", "patch"),
+    "changed": ("minor", "patch"),
+    "deprecated": ("minor", "patch"),
+    "fixed": ("patch", "patch"),
+    "trivial": (None, None),  # kept out of the CHANGELOG, never bumps
+}
+ORDER = {None: 0, "patch": 1, "minor": 2, "major": 3}
+FRAGMENT = re.compile(r"^(?P<slug>.+)\.(?P<type>[a-z]+)(?:\.\d+)?\.md$")
+SEMVER = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
+
+
+class Refused(Exception):
+    """A release that must not happen; the message says why and what to do."""
 
 
 def git(*args: str, check: bool = True) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, check=check)
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=check)
 
 
-def fragments() -> dict[str, list[pathlib.Path]]:
-    """Pending fragments by type: changes/<slug>.<type>.md."""
-    found: dict[str, list[pathlib.Path]] = {}
-    for path in sorted(CHANGES.glob("*.md")):
-        parts = path.name.split(".")
-        if path.name == "README.md":
+def pyproject_path() -> Path:
+    """The package's pyproject.toml: at the root (one language) or in python/ (language lanes)."""
+    for candidate in (ROOT / "pyproject.toml", ROOT / "python" / "pyproject.toml"):
+        if candidate.is_file():
+            return candidate
+    raise Refused("no pyproject.toml at the root or in python/")
+
+
+def current_version(pyproject: Path) -> str:
+    project = tomllib.loads(pyproject.read_text(encoding="utf-8")).get("project", {})
+    version = project.get("version")
+    # WHY static only (versioning/1 §1): the version in pyproject is the one truth a dependent pins; dynamic hides it.
+    if not isinstance(version, str) or not SEMVER.match(version):
+        raise Refused(f"{pyproject.relative_to(ROOT)}: [project].version must be a static MAJOR.MINOR.PATCH, "
+                      f"got {version!r}")
+    return version
+
+
+def set_version(pyproject: Path, version: str) -> None:
+    """Rewrite only the `version = "…"` line of the [project] table, so comments and layout are kept."""
+    text = pyproject.read_text(encoding="utf-8")
+    table = re.search(r"(?ms)^\[project\][ \t]*\n(.*?)(?=^\[|\Z)", text)
+    if table is None:
+        raise Refused("pyproject.toml has no [project] table")
+    body, count = re.subn(r'(?m)^(version\s*=\s*)"[^"]*"', rf'\g<1>"{version}"', table.group(1), count=1)
+    if count != 1:
+        raise Refused("pyproject.toml [project] has no `version = \"…\"` line")
+    pyproject.write_text(text[: table.start(1)] + body + text[table.end(1):], encoding="utf-8")
+
+
+def fragments() -> list[tuple[Path, str]]:
+    """Pending fragments as (path, type). An unknown type is refused, not silently dropped from the CHANGELOG."""
+    found, unknown = [], []
+    for path in sorted((ROOT / "changes").glob("*.md")):
+        if path.name.lower() == "readme.md":
             continue
-        if len(parts) < 3 or parts[-2] not in TYPES:
-            raise SystemExit(f"{path.relative_to(ROOT)}: name it changes/<slug>.<type>.md, type one of {TYPES}")
-        found.setdefault(parts[-2], []).append(path)
+        match = FRAGMENT.match(path.name)
+        if match and match["type"] in TYPES:
+            found.append((path, match["type"]))
+        else:
+            unknown.append(path.name)
+    if unknown:
+        raise Refused(f"fragment names must be <slug>.<type>.md with type one of {', '.join(TYPES)}: "
+                      f"{', '.join(unknown)}")
     return found
 
 
-def project() -> dict:
-    return tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+def next_version(version: str, types: set[str]) -> tuple[str | None, str | None, str | None]:
+    """(new version, bump, the type that set it); (None, None, None) when nothing bumps (only trivial)."""
+    major, minor, patch = map(int, SEMVER.match(version).groups())
+    column = 0 if major >= 1 else 1
+    highest = max(sorted(types), key=lambda kind: ORDER[TYPES[kind][column]], default=None)
+    bump = TYPES[highest][column] if highest else None
+    if bump == "major":
+        return f"{major + 1}.0.0", bump, highest
+    if bump == "minor":
+        return f"{major}.{minor + 1}.0", bump, highest
+    if bump == "patch":
+        return f"{major}.{minor}.{patch + 1}", bump, highest
+    return None, None, None
 
 
-def next_version(current: str, kinds: set[str]) -> str | None:
-    major, minor, patch = (int(n) for n in current.split("."))
-    level = max((BUMP[kind][0 if major >= 1 else 1] for kind in kinds), default=0)
-    if level == 3:
-        return f"{major + 1}.0.0"
-    if level == 2:
-        return f"{major}.{minor + 1}.0"
-    if level == 1:
-        return f"{major}.{minor}.{patch + 1}"
+def tag_exists(tag: str) -> bool:
+    return git("rev-parse", "-q", "--verify", f"refs/tags/{tag}", check=False).returncode == 0
+
+
+def tool(name: str, module: str) -> list[str] | None:
+    """How to run a dev tool: on PATH, importable here, or through uvx; None when none of them works."""
+    if shutil.which(name):
+        return [name]
+    if subprocess.run([sys.executable, "-c", f"import {module}"], capture_output=True).returncode == 0:
+        return [sys.executable, "-m", module]
+    if shutil.which("uvx"):
+        return ["uvx", name]
     return None
 
 
-def import_name() -> str:
-    data = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    packages = data.get("tool", {}).get("hatch", {}).get("build", {}).get("targets", {}).get("wheel", {}).get("packages")
-    return pathlib.Path(packages[0]).name if packages else data["project"]["name"].replace("-", "_")
+def import_names(pyproject: Path) -> tuple[Path, list[str]]:
+    src = pyproject.parent / "src"
+    names = sorted(p.parent.name for p in src.glob("*/__init__.py")) if src.is_dir() else []
+    return src, names
 
 
-def api_breaks(current: str) -> list[str]:
-    """What broke since tag v<current>, by griffe (if available) and tools/contract.py (if the repo has one)."""
-    tag = f"v{current}"
-    if git("rev-parse", "-q", "--verify", f"refs/tags/{tag}", check=False).returncode:
-        print(f"api check: no tag {tag}, skipped")
+BREAKING_LINE = re.compile(r"^\s*(?:[-*]\s*)?breaking\b", re.I | re.M)
+
+
+def api_breaks(version: str, pyproject: Path) -> list[str]:
+    """Public API breaks since tag v<version>: griffe for Python, plus tools/contract.py where the repo has one.
+
+    WHY (versioning/1 §5.2): a removed or renamed public name is `breaking` whether or not someone wrote the
+    fragment; a release that would ship one under a smaller bump is refused, naming what broke.
+    """
+    tag = f"v{version}"
+    if not tag_exists(tag):
+        print(f"  API check  skipped: no tag {tag} to compare against (first release)")
         return []
-    broken: list[str] = []
-    griffe = ([sys.executable, "-m", "griffe"] if importlib.util.find_spec("griffe")
-              else ["griffe"] if shutil.which("griffe") else None)
-    if griffe:
-        search = "src" if (ROOT / "src").is_dir() else "."
-        result = subprocess.run([*griffe, "check", import_name(), "-a", tag, "-s", search], cwd=ROOT,
+    breaks: list[str] = []
+    griffe = tool("griffe", "griffe")
+    src, names = import_names(pyproject)
+    if griffe is None:
+        print("  API check  griffe not installed (uv sync --group dev): Python API not checked")
+    for name in names if griffe else []:
+        search = src.relative_to(ROOT).as_posix()
+        result = subprocess.run([*griffe, "check", name, "-a", tag, "-s", search], cwd=ROOT,
                                 capture_output=True, text=True)
-        broken += [line for line in (result.stdout + result.stderr).splitlines() if line.strip()] if result.returncode \
-            else []
-        print(f"api check: griffe against {tag}: {'breaks' if result.returncode else 'no breakage'}")
+        output = (result.stdout + result.stderr).strip()
+        if result.returncode != 0:
+            breaks += [f"griffe: {line}" for line in output.splitlines() if line.strip()] or [f"griffe: {name}"]
+        print(f"  API check  griffe {name} vs {tag}: {'BREAKS' if result.returncode else 'no breaking change'}")
+    contract = ROOT / "tools" / "contract.py"
+    if contract.is_file():
+        # WHY treat its output like griffe's: robot_components' ports and config fields are an API that griffe
+        # cannot see (versioning/1 §10). Non-zero exit or a line starting "breaking" = a break.
+        result = subprocess.run([sys.executable, str(contract), "diff", "--against", tag], cwd=ROOT,
+                                capture_output=True, text=True)
+        output = (result.stdout + result.stderr).strip()
+        broke = result.returncode != 0 or bool(BREAKING_LINE.search(result.stdout))
+        if broke:
+            breaks += [f"contract: {line}" for line in output.splitlines() if line.strip()] or ["contract: diff failed"]
+        print(f"  API check  tools/contract.py diff vs {tag}: {'BREAKS' if broke else 'no breaking change'}")
+    return breaks
+
+
+def towncrier(version: str, pyproject: Path, *extra: str) -> subprocess.CompletedProcess:
+    command = tool("towncrier", "towncrier")
+    if command is None:
+        raise Refused("towncrier is not installed: `uv sync --group dev`, or put uv on PATH")
+    # WHY --config and --dir both: with language lanes the config is python/pyproject.toml while changes/ and
+    # CHANGELOG.md stay at the repo root.
+    return subprocess.run([*command, "build", "--version", version, "--config", str(pyproject), "--dir", str(ROOT),
+                           *extra], cwd=ROOT, capture_output=True, text=True)
+
+
+def refresh_lock(pyproject: Path) -> Path | None:
+    """uv.lock records the package's own version; refresh it so `uv sync --locked` still passes after the bump."""
+    lock = pyproject.parent / "uv.lock"
+    if not lock.is_file() or not shutil.which("uv"):
+        return None
+    for offline in (["--offline"], []):
+        if subprocess.run(["uv", "lock", *offline, "--project", str(pyproject.parent)], cwd=ROOT,
+                          capture_output=True).returncode == 0:
+            return lock
+    print("  warning    `uv lock` failed; uv.lock still records the old version", file=sys.stderr)
+    return None
+
+
+def release(dry_run: bool, push: bool) -> int:
+    if git("rev-parse", "--git-dir", check=False).returncode != 0:
+        raise Refused(f"{ROOT} is not a git repository")
+    pyproject = pyproject_path()
+    version = current_version(pyproject)
+    pending = fragments()
+    if not pending:
+        print(f"Nothing to release: no fragments in changes/ (version stays {version}).")
+        return 0
+    types = {kind for _, kind in pending}
+    new, bump, highest = next_version(version, types)
+    if new is None:
+        print(f"Nothing to release: only trivial fragments ({len(pending)}); version stays {version}.")
+        return 0
+    tag = f"v{new}"
+    if tag_exists(tag):
+        raise Refused(f"tag {tag} already exists")
+
+    print(f"Release plan{' (dry run: nothing is written)' if dry_run else ''}")
+    rule = ", 0.x: one step down" if version.startswith("0.") else ""
+    print(f"  version    {version} -> {new}  ({bump} bump: highest change is `{highest}`{rule})")
+    for path, kind in pending:
+        print(f"  fragment   {kind:<10} {path.relative_to(ROOT).as_posix()}")
+    breaks = api_breaks(version, pyproject)
+    if breaks and "breaking" not in types:
+        listing = "\n".join(f"    {line}" for line in breaks)
+        raise Refused(f"the public API broke since v{version} but no `breaking` fragment says so:\n{listing}\n"
+                      "Add changes/<slug>.breaking.md (what broke + how to migrate), or restore the API.")
+    print(f"  then       set {pyproject.relative_to(ROOT).as_posix()} version, towncrier build, "
+          f"commit \"Release {new}\", tag {tag}, " + ("push main + tag" if push else "no push (--push to push)"))
+
+    draft = towncrier(new, pyproject, "--draft")
+    if draft.returncode != 0:
+        raise Refused(f"towncrier --draft failed:\n{draft.stdout}{draft.stderr}")
+    if dry_run:
+        section = draft.stdout.split("What is seen below is what would be written.", 1)[-1].strip()
+        print("\n--- CHANGELOG.md gets ---\n" + section)
+        return 0
+
+    changelog = ROOT / "CHANGELOG.md"
+    dirty = git("status", "--porcelain", "--", str(pyproject), str(changelog)).stdout.strip()
+    if dirty:
+        raise Refused(f"commit or discard these first, the release commit would swallow them:\n{dirty}")
+    if push and git("branch", "--show-current").stdout.strip() != "main":
+        raise Refused("--push releases from main only (check out main, or release without --push)")
+
+    set_version(pyproject, new)
+    built = towncrier(new, pyproject, "--yes")
+    if built.returncode != 0:
+        git("checkout", "--", str(pyproject), check=False)
+        raise Refused(f"towncrier build failed (pyproject restored):\n{built.stdout}{built.stderr}")
+    paths = [str(pyproject), str(changelog), str(ROOT / "changes")]
+    lock = refresh_lock(pyproject)
+    if lock is not None and git("ls-files", "--error-unmatch", str(lock), check=False).returncode == 0:
+        paths.append(str(lock))
+    git("add", "--", *paths)
+    # WHY commit by pathspec: other work may be staged in a shared checkout; the release commit is only these files.
+    git("commit", "-q", "-m", f"Release {new}", "--", *paths)
+    git("tag", "-a", tag, "-m", f"Release {new}")
+    sha = git("rev-parse", "--short", "HEAD").stdout.strip()
+    print(f"Released {new}: commit {sha}, tag {tag}.")
+    if push:
+        # WHY opt-in (versioning/1 §5.4): a v* tag triggers publish.yml (PyPI) where a repo has one, and putting a
+        # release out is Zach's call. --atomic: main and the tag land together or not at all.
+        pushed = git("push", "--atomic", "origin", "main", tag, check=False)
+        if pushed.returncode != 0:
+            raise Refused(f"push failed (the release commit and tag are local):\n{pushed.stderr}")
+        print(f"Pushed main and {tag}.")
     else:
-        print("api check: griffe not installed, skipped (uv pip install griffe to run it)")
-    if (ROOT / "tools" / "contract.py").exists():
-        result = subprocess.run([sys.executable, str(ROOT / "tools" / "contract.py"), "diff", "--against", tag],
-                                cwd=ROOT, capture_output=True, text=True)
-        print(f"contract check against {tag}:\n" + "\n".join(f"  {line}" for line in result.stdout.splitlines()))
-        if result.returncode == 1:
-            broken += [line for line in result.stdout.splitlines() if line.startswith("breaking")]
-        elif result.returncode:
-            raise SystemExit(f"tools/contract.py diff failed:\n{result.stderr}")
-    return broken
-
-
-def set_version(version: str) -> None:
-    path = ROOT / "pyproject.toml"
-    text = path.read_text(encoding="utf-8")
-    head, sep, rest = text.partition("[project]")
-    rest, count = re.subn(r'(?m)^version\s*=\s*"[^"]*"', f'version = "{version}"', rest, count=1)
-    if not count:
-        raise SystemExit("pyproject.toml: no static [project].version to set")
-    path.write_text(head + sep + rest, encoding="utf-8")
-
-
-def towncrier(*args: str) -> None:
-    command = ([sys.executable, "-m", "towncrier"] if importlib.util.find_spec("towncrier")
-               else ["uvx", "towncrier"])
-    subprocess.run([*command, *args], cwd=ROOT, check=True)
+        print(f"Not pushed. To publish: git push --atomic origin main {tag}")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--dry-run", action="store_true", help="print the plan; change nothing")
-    parser.add_argument("--push", action="store_true", help="push main and the tag after tagging")
-    parser.add_argument("--trailer", action="append", default=[], help="a line appended to the commit message")
-    arguments = parser.parse_args(argv)
-
-    sys.stdout.reconfigure(line_buffering=True)  # our lines and towncrier's, in order
-    pending = fragments()
-    current = project()["version"]
-    version = next_version(current, set(pending))
-    if version is None:
-        print("nothing to release: no pending fragments that bump the version" +
-              (f" ({sum(map(len, pending.values()))} trivial)" if pending else ""))
-        return 0
-    print(f"{project()['name']} {current} -> {version} ({', '.join(f'{len(v)} {k}' for k, v in pending.items())})")
-    broken = api_breaks(current)
-    if broken and "breaking" not in pending:
-        print("refused: the API broke and no changes/<slug>.breaking.md says so:", *broken, sep="\n  ")
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--dry-run", action="store_true", help="print the plan and the CHANGELOG section; write nothing")
+    parser.add_argument("--push", action="store_true", help="also push main and the new tag to origin")
+    args = parser.parse_args(argv)
+    try:
+        return release(args.dry_run, args.push)
+    except Refused as refused:
+        print(f"Refused: {refused}", file=sys.stderr)
         return 1
-    if arguments.dry_run:
-        towncrier("build", "--draft", "--version", version)
-        return 0
-    dirty = git("status", "--porcelain", "--", "pyproject.toml", "CHANGELOG.md", "changes").stdout.strip()
-    if dirty:
-        raise SystemExit(f"commit these first (towncrier removes fragments with git rm):\n{dirty}")
-    if git("rev-parse", "-q", "--verify", f"refs/tags/v{version}", check=False).returncode == 0:
-        raise SystemExit(f"tag v{version} already exists")
-    for path in pending.get("trivial", []):  # WHY: showcontent=false still prints an empty "Trivial" heading
-        git("rm", "-q", str(path.relative_to(ROOT)))
-    set_version(version)
-    towncrier("build", "--yes", "--version", version)
-    paths = ["pyproject.toml", "CHANGELOG.md", "changes"]
-    if (ROOT / "uv.lock").exists():
-        subprocess.run(["uv", "lock", "--project", str(ROOT)], check=True)  # the lock records the root's version
-        paths.append("uv.lock")
-    git("add", "--", "pyproject.toml", "CHANGELOG.md", *(["uv.lock"] if "uv.lock" in paths else []))
-    message = f"Release {version}" + ("\n\n" + "\n".join(arguments.trailer) if arguments.trailer else "")
-    git("commit", "-q", "-m", message, "--", *paths)
-    notes = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").split(f"## {version}", 1)[1].split("\n## ", 1)[0]
-    git("tag", "-a", f"v{version}", "-m", f"{project()['name']} {version}\n\n## {version}{notes}".rstrip())
-    print(f"committed Release {version} ({git('rev-parse', '--short', 'HEAD').stdout.strip()}), tagged v{version}")
-    if arguments.push:
-        git("push", "origin", "HEAD:main")
-        git("push", "origin", f"v{version}")
-        print(f"pushed main and v{version}")
-    return 0
 
 
 if __name__ == "__main__":
