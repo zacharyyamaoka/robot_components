@@ -55,7 +55,11 @@ import keyword
 from typing import Any
 
 from like_keras.component import In, Out, path
-from like_keras.view import View, Views
+
+try:
+    from like_keras.view import View, Views
+except ImportError:  # WHY: a like_keras checkout from before A96 (953c560) still imports robot_components; only a bus
+    View, Views = object, None  # needs views, and servo_bus_class says so
 
 from robot_components import diagnostics as dx
 from robot_components.diagnostics import ServoDiagnostics
@@ -284,6 +288,9 @@ def servo_bus_class(channels: tuple[str, ...]) -> type[ServoBusComponent]:
     """The ServoBusComponent class with one ServoView per channel (`<joint>__current_state`, `__current_config`,
     `__diagnostics`, `__set_config`), made once per channel list and registered in this module, so `module:qualname`
     names it (a deployment sheet's impl)."""
+    if Views is None:
+        raise ImportError("ServoBusComponent needs like_keras with views (CONTRACT §15 A96, like_keras 953c560 on main): "
+                          "update the like_keras this environment imports")
     channels = tuple(str(joint) for joint in channels)
     if not channels:
         raise ValueError("a servo bus needs at least one channel (joint name -> address)")
