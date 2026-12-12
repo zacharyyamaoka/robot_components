@@ -1487,14 +1487,18 @@ provides-extras = ["viz", "ros", "rerun", "viser", "test"]
 
 [[package]]
 name = "robot-state-machine"
-version = "0.1.0"
+version = "1.0.0"
 source = { editable = "/home/bam/robot_state_machine" }
 dependencies = [
     { name = "python-statemachine" },
+    { name = "robot-msgs" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "python-statemachine", specifier = ">=3.2,<4" }]
+requires-dist = [
+    { name = "python-statemachine", specifier = ">=3.2,<4" },
+    { name = "robot-msgs", editable = "/home/bam/robot_msgs" },
+]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest", specifier = ">=8" }]

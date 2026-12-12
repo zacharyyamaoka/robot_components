@@ -34,7 +34,7 @@ for = "the component runtime: ports, steps, deployments"
 name = "robot-state-machine"
 url = "https://github.com/zacharyyamaoka/robot_state_machine"
 kind = "ours"
-for = "stepping the cell's status machine (machines/part_status.scxml)"
+for = "each component type's standard state machine (State API v1), which the cell feeds and publishes"
 
 [[built_on]]
 name = "robot-diagnostics"

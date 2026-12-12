@@ -50,5 +50,5 @@ flowchart LR
 | CanBusComponent | a CAN / CAN-FD adapter's bus (an fdcanusb), read-only: CanBusStatus out, CanBusConfig on the config ports, robot_diagnostics' `CanBusDiagnostics` (bus state; TEC / REC as readings) | `src/robot_components/can_bus.py` |
 | CameraComponent, RgbdCameraComponent, HyperspectralCameraComponent | a camera: Image out (+ depth) or a spectral cube, CameraInfo, `CameraDiagnostics` / `RgbdCameraDiagnostics` / `HyperspectralCameraDiagnostics` | `src/robot_components/camera.py` |
 | Diagnostics specs | robot_diagnostics' per-type specs and `observe` / `diagnose`, re-exported; the ~1 Hz cadence (`dx_due`) | `src/robot_components/diagnostics.py` |
-| Status state machine | `transition`: error, diagnostics, control, driver status → std.MODES ([the cell](cell.md)) | `src/robot_components/status.py` |
+| Status state machine | `transition`: error, diagnostics, control, driver status → std.MODES ([the cell](cell.md)) | `src/robot_components/status.py` (re-exports robot_state_machine.standard) |
 | Driver protocols | what a component needs from a driver; imports no like_keras | `src/robot_components/driver_protocols.py` |

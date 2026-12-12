@@ -46,7 +46,7 @@ print(type(servo).__name__, out.current_state.position, out.mode, out.diagnostic
 |---|---|---|
 | [robot-msgs](https://github.com/zacharyyamaoka/robot_msgs) | ours | the robot ports' message types (ServoState, Image, DiagnosticRecord, CommandRequest) |
 | [like_keras](https://github.com/zacharyyamaoka/like_keras) | ours | the component runtime: ports, steps, deployments |
-| [robot-state-machine](https://github.com/zacharyyamaoka/robot_state_machine) | ours | stepping the cell's status machine (machines/part_status.scxml) |
+| [robot-state-machine](https://github.com/zacharyyamaoka/robot_state_machine) | ours | each component type's standard state machine (State API v1), which the cell feeds and publishes |
 | [robot-diagnostics](https://github.com/zacharyyamaoka/robot_diagnostics) | ours | each part type's diagnostics spec and observe / diagnose, run inside the component |
 | [robot-models-lib](https://github.com/zacharyyamaoka/robot_models) | ours | the part models the hardware tree wraps by their Contract (the hardware extra) |
 | [robot-drivers](https://github.com/zacharyyamaoka/robot_drivers) | ours | the reference drivers (IdealServo) the quick start and tests run inside a component (dev only) |
@@ -61,7 +61,8 @@ print(type(servo).__name__, out.current_state.position, out.mode, out.diagnostic
 |---|---|---|
 | [driver-chnspec](https://zacharyyamaoka.github.io/driver_chnspec/) | ours | rung D3 (dev only): the part inside its typed component on the standard robot ports |
 | [driver-computer](https://zacharyyamaoka.github.io/driver-computer/) | ours | `dev` group |
-| [driver-hikrobot](https://zacharyyamaoka.github.io/driver-hikrobot/) | ours | rung D3 (dev only): the typed component on the standard robot ports around the part |
+| [driver-hikrobot](https://zacharyyamaoka.github.io/driver_hikrobot/) | ours | rung D3 (dev only): the typed component on the standard robot ports around the part |
+| [driver-iot-relay](https://zacharyyamaoka.github.io/driver_iot_relay/) | ours | `dev` group |
 | [driver-moteus](https://zacharyyamaoka.github.io/driver_moteus/) | ours | `dev` group |
 | [driver-obsbot](https://zacharyyamaoka.github.io/driver_obsbot/) | ours | rung D3 (dev/docs only): the part inside its typed component on the standard robot ports |
 | [driver-realsense](https://zacharyyamaoka.github.io/driver_realsense/) | ours | rung D3 (dev only): the part inside its typed component on the standard robot ports |

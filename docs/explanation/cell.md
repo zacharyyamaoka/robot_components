@@ -25,7 +25,7 @@ world lives in the shell between the two.
 | **Membrane**: nothing crosses except through a protein | the **boundary**: like_keras ports, the only way in or out | `RobotComponent`'s standard ports |
 | **Vesicles out**: what the cell secretes | **output ports** | `current_state`, `current_config`, `diagnostics`, `status`, `log` |
 | **Organelles**: ER, Golgi, mitochondria | **helper functions** around the core | `data_sync()`, `result_handler()`, `diagnostics()` |
-| **Cell-cycle checkpoints**: G1 → S → G2 → M, each gated | the **State Machine** → `status` | `machines/*.scxml`, stepped by `status.py` |
+| **Cell-cycle checkpoints**: G1 → S → G2 → M, each gated | the **State Machine** → `status` | robot_state_machine's `machines/*.scxml`, stepped via `status.py` |
 | **Cytoplasm**: what the cell holds | **state + config**, held inside, injected from outside | `state.current_state`, `state.current_config` |
 | **Tissue**: cells wired to cells, never a cell inside a cell | **the System**: components are atomic, wired from outside | like_keras `System` / `Deployment` |
 
@@ -110,16 +110,17 @@ flowchart LR
 | `(Bool) control` | `control` input, held in `state.control_enabled` (default True) | `robot.py` `forward` |
 | `my_function()` | `step` (a part: `act` + `driver.read()` + `observe`, then robot_diagnostics' `observe` folds the reading into `state.dx_state`) | `robot.py`, `part.py` |
 | `diagnostics()` → `dx` | the type's spec (robot_diagnostics' `ServoDiagnostics`, `CameraDiagnostics`, ...: pure data) judged by `diagnose` over `state.dx_state`, when `dx_due` (Config `dx_period_s`, 1 s by default); the rollup record is published | `diagnostics.py`, `part.py` `diagnose_now` |
-| State Machine → `status` | `status.step(machine, sm_state, inputs)`, the inputs from `part_inputs(...)` + the type's `machine_inputs()` | `machines/<type>.scxml`, stepped by `status.py` |
+| State Machine → `status` | `status.step(machine, sm_state, inputs)`, the inputs from `part_inputs(...)` + the type's `machine_inputs()` | robot_state_machine's `machines/<type>.scxml`, stepped via `status.py` |
 | `config`, `state`, `logs`, `dx`, `status` out | `current_config`, `current_state`, lk `log`, `diagnostics` (+ lk `health`), `status` | `robot.py` |
 | `data_sync()`, `data_spliter()`, `result_handler()`, `data` out | not built: needed once a component fuses async inputs | |
 
 ## The state machine
 
-Every component type has its own machine, a W3C SCXML file in
-[`machines/`](https://github.com/zacharyyamaoka/robot_components/tree/main/src/robot_components/machines), run by
-[robot_state_machine](https://github.com/zacharyyamaoka/robot_state_machine) on a stock statechart engine
-(PEP 0004, 0007). The component holds the machine's state in `state.sm_state`. Each step it gives the machine its
+Every component type has its own machine, a W3C SCXML file that
+[robot_state_machine](https://github.com/zacharyyamaoka/robot_state_machine) ships and runs on a stock statechart
+engine (PEP 0004, 0007, 0014). What each type reads and that it answers a std.MODES word is frozen there as
+[State API v1](https://zacharyyamaoka.github.io/robot_state_machine/reference/api/); the states inside keep changing.
+This package only feeds the context in and publishes what comes out. The component holds the machine's state in `state.sm_state`. Each step it gives the machine its
 context: the part inputs below, plus the type's own (`machine_inputs()`). The machine answers with its next state.
 
 | Machine | Type's own inputs | States inside the five boxes (beyond the part's) |

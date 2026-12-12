@@ -165,7 +165,7 @@ class RobotComponent(Component):
         status: str = ""  # the last status (the std.MODES box sm_state sits in)
         # WHY kept here (Zach, 2026-12-11: "the robot component would hold the state machine state basically in a
         # thing. We can call it like SM state"): the machine is pure, so its whole memory is this one string.
-        sm_state: str = ""  # the state machine's state (machines/<type>.scxml), e.g. "faulted"; "" before the first step
+        sm_state: str = ""  # the state machine's state (robot_state_machine machines/<type>.scxml), e.g. "faulted"; "" before the first step
         # the inner level, inside operational (the `activity` port, an ActivityStatus): idle / running / succeeded / failed, plus the
         # component's own detail, a dotted code ("homing.j2"), a sentence and key values
         activity: str = "idle"  # an Activity's word (plain str: State goes to JSON)
@@ -261,7 +261,8 @@ class RobotComponent(Component):
         return "operational"
 
     machine: str = "part.scxml"
-    """The component's state machine: a file in robot_components/machines (or a path). A type names its own."""
+    """The component's state machine: a standard machine of robot_state_machine (State API v1, its PEP 0003) by file
+    name, or a path. A type names its own."""
 
     def machine_inputs(self) -> dict[str, Any]:
         """The type's own context for its machine, beyond the part inputs (error, diagnostics, control, driver

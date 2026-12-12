@@ -15,10 +15,11 @@ requires-python = ">=3.12"
 # get the robot_msgs and like keras should not depend on robot_msgs!!!"): the robot ports' message types and the component
 # runtime. robot_models and the drivers are test-only (the reference drivers and the conformance suite).
 # WHY robot-state-machine (Zach, 2026-12-10: "each diagnostics component to have like a state machine robot_sm or
-# robot_state_machine"): the cell's status table is an SCXML file it steps (status.py, PEP 0004).
+# robot_state_machine"): the cell's status table is an SCXML file it steps (status.py, PEP 0004). <2 / >=1: its State
+# API v1 (robot_state_machine PEP 0003) owns the standard machines and freezes what each type reads and answers.
 # WHY robot-diagnostics too (Zach, Daily Note 2026-12-10: "lets have these live inside of the component"; PEP 0002
 # amendment 2026-12-10): each part type's diagnostics spec and observe / diagnose; it depends on robot_msgs alone.
-dependencies = ["robot-msgs>=0.43.0", "like-keras>=0.1.0", "robot-state-machine>=0.1.0",
+dependencies = ["robot-msgs>=0.43.0", "like-keras>=0.1.0", "robot-state-machine>=1,<2",
                 "robot-diagnostics>=0.2.0"]
 
 [project.optional-dependencies]
