@@ -108,7 +108,7 @@ def test_the_new_types_are_part_components_with_their_extra_ports():
     assert issubclass(rc.ConveyorComponent, rc.PartComponent)
     assert issubclass(rc.HyperspectralCameraComponent, rc.CameraComponent)
     assert extra_ports(rc.ConveyorComponent) == {"set_state"}  # an actuator, as the servo
-    assert extra_ports(rc.HyperspectralCameraComponent) == {"camera_info"}  # a camera, as the colour one
+    assert extra_ports(rc.HyperspectralCameraComponent) == {"camera_info", "compressed"}  # a camera, as the colour one
     assert rc.ConveyorComponent._lk_ports["set_state"].type == "control/ServoCommand"
     assert rc.ConveyorComponent._lk_ports["current_state"].type == "sensor/JointState"
     assert rc.HyperspectralCameraComponent._lk_ports["current_state"].type != "sensor/Image"

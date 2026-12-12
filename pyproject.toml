@@ -8,7 +8,8 @@ authors = [{name = "Zach Yamaoka"}]
 requires-python = ">=3.12"
 # WHY .python-version = 3.13: mkdocs-gallery 0.10.4 (its latest, 2024) uses ast.Str, removed in Python 3.14.
 # Lift the pin when it ships a fix, or when the docs move to Zensical.
-# WHY robot-msgs >= 0.37: the config ports are "sensor/CameraConfig" etc. (Settings -> Config, PEP 0006).
+# WHY robot-msgs >= 0.39: the config ports are "sensor/CameraConfig" etc. (Settings -> Config, PEP 0006); the
+# camera's `compressed` port is "sensor/CompressedImage" (0.39, PEP 0008).
 # WHY robot_msgs + like_keras only (Zach, 2026-12-10: "RobotComponent actually 100% needs to [live] in our domain because we
 # get the robot_msgs and like keras should not depend on robot_msgs!!!"): the robot ports' message types and the component
 # runtime. robot_models and the drivers are test-only (the reference drivers and the conformance suite).
@@ -16,7 +17,7 @@ requires-python = ">=3.12"
 # robot_state_machine"): the cell's status table is an SCXML file it steps (status.py, PEP 0004).
 # WHY robot-diagnostics too (Zach, Daily Note 2026-12-10: "lets have these live inside of the component"; PEP 0002
 # amendment 2026-12-10): each part type's diagnostics spec and observe / diagnose; it depends on robot_msgs alone.
-dependencies = ["robot-msgs>=0.37.0", "like-keras>=0.1.0", "robot-state-machine>=0.1.0",
+dependencies = ["robot-msgs>=0.39.0", "like-keras>=0.1.0", "robot-state-machine>=0.1.0",
                 "robot-diagnostics>=0.2.0"]
 
 [project.optional-dependencies]

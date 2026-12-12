@@ -168,6 +168,7 @@ def test_each_part_type_is_a_part_component_with_typed_robot_msgs_ports():
         "status": (True, "python:builtins.str"),
         "response": (True, "interaction/UserResponse"),
         "camera_info": (True, "sensor/CameraInfo"),
+        "compressed": (True, "sensor/CompressedImage"),
     }
     assert ports_of(pt.CameraComponent) == camera
     assert ports_of(pt.RgbdCameraComponent) == {**camera, "depth": (True, "sensor/Image")}

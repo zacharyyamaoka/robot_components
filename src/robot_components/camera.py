@@ -52,6 +52,11 @@ class CameraComponent(PartComponent):
     set_config = In("sensor/CameraConfig", optional=True, fresh=True)
     current_state = Out("sensor/Image")
     current_config = Out("sensor/CameraConfig")
+    # WHY (docs/peps/0008, Zach 2026-12-11 "Foxglove level latency"): the camera's OWN encoded frame (a UVC
+    # camera's MJPEG), so a viewer paints it as sent: no 6 MB bgr8 frame on the wire, no decode and re-encode on the
+    # way. Published when the driver has `compressed()` (-> robot_msgs CompressedImage or None) and its frame is new;
+    # a driver without it leaves the port silent. `current_state` stays the decoded Image for every other reader.
+    compressed = Out("sensor/CompressedImage")
 
     machine = "camera.scxml"  # the part rows + inside operational: streaming or stream_off (off on purpose)
 
@@ -83,7 +88,23 @@ class CameraComponent(PartComponent):
         self.state.reading = reading
         if image is not None:
             self.state.current_state, self.state.depth = image, depth
-        return {"current_state": image, "depth": depth, "camera_info": info}
+        return {"current_state": image, "depth": depth, "camera_info": info, "compressed": self._new_compressed()}
+
+    def _new_compressed(self) -> Any:
+        """The driver's newest CompressedImage when it has `compressed()` and the frame is one not sent yet, else None
+        (nothing sent). New = another object, or another stamp: a driver that hands back the same frame twice is
+        not sent twice."""
+        compressed = getattr(self.driver, "compressed", None)
+        if compressed is None:
+            return None
+        frame, _ = self._call("compressed", compressed, refusal=False)
+        if frame is None:
+            return None
+        last = self.__dict__.get("_rc_last_compressed")
+        if last is not None and (last[0] is frame or last[1] == getattr(getattr(frame, "header", None), "stamp", None)):
+            return None
+        self.__dict__["_rc_last_compressed"] = (frame, getattr(getattr(frame, "header", None), "stamp", None))
+        return frame
 
     def dx_reading(self, reading: Any) -> Any:
         """A colour camera's spec (CameraDiagnostics) reads Images: an RGBD driver's frame gives its colour Image."""
