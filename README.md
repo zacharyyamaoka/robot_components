@@ -34,7 +34,7 @@ servo = component(IdealServo("hinge"))   # the registry picks ServoComponent fro
 command = ServoCommand(name=("hinge",), position=np.array([0.05]))
 out = servo.update(set_state=command)
 
-print(type(servo).__name__, out.current_state.position, out.status, out.diagnostics.level)
+print(type(servo).__name__, out.current_state.position, out.mode, out.diagnostics.level)
 ```
 <!-- --8<-- [end:quickstart] -->
 

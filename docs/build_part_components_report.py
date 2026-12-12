@@ -50,7 +50,7 @@ servo = ServoComponent(driver=IdealServo("hinge"))
 command = ServoCommand(name=("hinge",), position=np.array([0.05]))
 out = servo.update(set_state=command)
 print(STANDARD_OUTPUTS)
-print(out.current_state.position, out.status, out.diagnostics.level)
+print(out.current_state.position, out.mode, out.diagnostics.level)
 
 ask = CommandRequest(header=Header(), request_id="r1", source="me",
                      text="get config", verb="get_config")

@@ -108,7 +108,9 @@ flowchart LR
   config_box --> out_config([current_config])
   state_box --> out_state([current_state])
   dx --> out_dx([diagnostics + lk health])
-  sm --> out_status([status: ComponentStatus])
+  sm --> out_lifecycle([lifecycle: str])
+  sm --> out_mode([mode: str])
+  sm --> out_activity([activity: ActivityStatus])
   core --> out_log([log])
   classDef later stroke-dasharray: 5 5,opacity:0.6
 ```
@@ -151,15 +153,15 @@ context: the part inputs below, plus the type's own (`machine_inputs()`). The ma
 sits in, so states can be fine-grained inside (`faulted`, `bus_off`) while every consumer still reads the same five
 readiness words.
 
-**One message, three levels (PEP 0009).** `status` is a robot_msgs `ComponentStatus`: where the component is, outer to
-inner, `lifecycle / mode.leaf / activity` (`active / operational.ready / running homing.j2`). Lifecycle is like_keras
-A88's; mode is the box and leaf the state inside it; activity is `Activity.IDLE` / `RUNNING` / `SUCCEEDED` / `FAILED`
-(robot_msgs `StrEnum`s), set with `set_activity(...)` plus a dotted code, a sentence and key values.
+**Three levels, three ports (PEP 0010).** Machines read `lifecycle` (like_keras A88's word), `mode` (the box) and
+`activity` (`Activity.IDLE` / `RUNNING` / `SUCCEEDED` / `FAILED` plus a dotted code, a sentence and key values, set with
+`set_activity(...)`); people read `diagnostics` (dx). `component.status` holds the three as one robot_msgs
+`ComponentStatus` (`active / operational.ready / running homing.j2`), never published.
 
-**Lazy (the default).** `status` is published only when any of that changes, plus on `get_status`. The ~1 Hz
-DiagnosticRecord carries the same mode as its heartbeat, so a consumer that joins late still learns it. While A88 holds
-the component out of `active`, its once-a-second `runtime_report` steps the machine instead of `forward`, so a paused
-part still says `inactive / maintenance.inactive / idle` and keeps beating.
+**Lazy (the default).** Each port is published only when its own value changes, plus on `get_status`. The ~1 Hz
+DiagnosticRecord carries the mode for people as the heartbeat. While A88 holds the component out of `active`, its
+once-a-second `runtime_report` steps the machine instead of `forward`, so a paused part still says `inactive` and
+`maintenance`, and keeps beating.
 
 The part rows, the same in every part machine, are PEP 0003's table, after the lifecycle rows (outer first). First
 match wins:

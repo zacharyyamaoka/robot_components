@@ -1303,7 +1303,7 @@ docs = [
 
 [[package]]
 name = "robot-diagnostics"
-version = "0.4.0"
+version = "0.4.1"
 source = { editable = "/home/bam/robot_diagnostics" }
 dependencies = [
     { name = "robot-metrics" },
@@ -1385,7 +1385,7 @@ docs = [
 
 [[package]]
 name = "robot-metrics"
-version = "0.3.0"
+version = "0.5.0"
 source = { editable = "/home/bam/robot_metrics" }
 dependencies = [
     { name = "numpy" },
@@ -1457,7 +1457,7 @@ docs = [
 
 [[package]]
 name = "robot-msgs"
-version = "0.42.0"
+version = "0.43.0"
 source = { editable = "/home/bam/robot_msgs" }
 dependencies = [
     { name = "dataclass-values" },

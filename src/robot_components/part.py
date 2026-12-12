@@ -5,7 +5,7 @@
 
     servo = ServoComponent(driver=IdealServo("hinge"))
     out = servo.update(set_state=command)        # ServoCommand in
-    out.current_state, out.current_config, out.diagnostics, out.status
+    out.current_state, out.current_config, out.diagnostics, out.lifecycle, out.mode, out.activity
 
 What a part adds to RobotComponent (robot.py), and nothing else: the driver (`driver=`), checked at activate against
 its `typing.Protocol` (`robot_components.driver_protocols`), and RobotComponent's hooks bound to that Protocol's calls

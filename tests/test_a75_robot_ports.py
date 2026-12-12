@@ -56,7 +56,7 @@ def test_the_bare_component_has_no_port_and_robot_component_declares_the_standar
     ports = {name: port.output for name, port in RobotComponent._lk_ports.items()}
     # `control` (an input) landed on main beside this test, with the cell's state machine (docs/peps/0003)
     assert ports == {"set_config": False, "request": False, "control": False, "current_state": True,
-                     "current_config": True, "diagnostics": True, "status": True, "response": True, "log": True,
+                     "current_config": True, "diagnostics": True, "lifecycle": True, "mode": True, "activity": True, "response": True, "log": True,
                      "metrics": True}
     assert lk.component.type_name(RobotComponent._lk_ports["diagnostics"].type) == "std/DiagnosticRecord"
     assert lk.component.type_name(RobotComponent._lk_ports["log"].type) == "std/LogRecord"

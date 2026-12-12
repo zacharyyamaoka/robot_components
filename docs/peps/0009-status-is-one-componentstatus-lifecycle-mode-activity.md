@@ -3,11 +3,11 @@ type: decision
 id: "0009"
 title: "status is one ComponentStatus: lifecycle / mode.leaf / activity, published lazily on one port"
 package: robot_components
-status: accepted
+status: superseded
 date: 2026-12-12
 decided_by: Zach
 supersedes:
-superseded_by:
+superseded_by: "[[0010-lifecycle-mode-activity-and-dx-each-get-their-own-port]]"
 related: ["[[0007-a-state-machine-per-component-type]]", "[[Decisions/like_keras/A88|like_keras A88 component lifecycle]]"]
 tags: [decision]
 ---

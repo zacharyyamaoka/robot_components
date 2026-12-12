@@ -28,7 +28,7 @@ import pytest
 from robot_msgs.control import ServoCommand, ServoConfig, ServoState
 from robot_msgs.interaction import CommandRequest
 from robot_msgs.sensor import Image, RgbdFrame
-from robot_msgs.std import Activity, DiagnosticRecord, Header
+from robot_msgs.std import Activity, DiagnosticRecord, Header, Mode
 from robot_msgs.std.diagnostic_record import LEVELS, MODES
 
 import robot_components as pt
@@ -140,18 +140,18 @@ def test_every_input_combination_gives_a_robot_msgs_mode():
 def test_the_component_status_comes_from_the_state_machine():
     driver = RecordingServo()
     servo = pt.ServoComponent(driver=driver)
-    assert servo.update().status.mode == "operational"
-    assert servo.update().status is None, "published on change only"
+    assert servo.update().mode == "operational"
+    assert servo.update().mode is None, "published on change only"
     driver.read_error = OSError("bus gone")
     out = servo.update()
-    assert out.status.mode == "offline" and out.diagnostics.code == "ReadFailed" and out.diagnostics.mode == "offline"
+    assert out.mode == "offline" and out.diagnostics.code == "ReadFailed" and out.diagnostics.mode == "offline"
     driver.read_error = None
-    assert servo.update().status.mode == "initialization"
-    assert servo.update().status.mode == "operational"
+    assert servo.update().mode == "initialization"
+    assert servo.update().mode == "operational"
     driver.mode = RuntimeError("no answer")
-    assert servo.update().status.mode == "offline", "a status() that raises is still offline"
+    assert servo.update().mode == "offline", "a status() that raises is still offline"
     driver.mode = "maintenance"
-    assert servo.update().status.mode == "initialization" and servo.update().status.mode == "maintenance"
+    assert servo.update().mode == "initialization" and servo.update().mode == "maintenance"
 
 
 # ------------------------------------------------------------------------------------- the control input
@@ -174,7 +174,7 @@ def test_disabled_the_component_never_commands_its_driver_but_still_reads_and_di
     assert "control is disabled" in servo.state.refusal
     assert isinstance(out.current_state, ServoState), "reads still run"
     assert isinstance(out.diagnostics, DiagnosticRecord) and out.diagnostics.level == "ok", "diagnostics still run"
-    assert out.status.mode == "maintenance" and out.diagnostics.mode == "maintenance"
+    assert out.mode == "maintenance" and out.diagnostics.mode == "maintenance"
     assert out.current_config.max_effort == 2.0, "a refused set_config publishes what reads back"
     refused = servo.update(request=request("identify"))
     assert refused.response.status == "refused" and "control is disabled" in refused.response.text
@@ -191,7 +191,7 @@ def test_control_holds_until_it_changes():
     servo.update(set_state=hold())
     assert driver.commands == [], "disabled holds across steps where control did not arrive"
     out = servo.update(control=True, set_state=hold())
-    assert len(driver.commands) == 1 and out.status.mode == "operational"
+    assert len(driver.commands) == 1 and out.mode == "operational"
 
 
 # ------------------------------------------------------------------------------------- diagnostics as data
@@ -429,40 +429,50 @@ def test_the_servo_keeps_its_machine_state_and_publishes_status_only_when_the_bo
     driver = RecordingServo()
     servo = pt.ServoComponent(driver=driver)
     first = servo.update()
-    assert (servo.state.sm_state, first.status.mode) == ("ready", "operational")
-    assert servo.update().status is None, "same box: nothing published"
+    assert (servo.state.sm_state, first.mode) == ("ready", "operational")
+    assert servo.update().mode is None, "same box: nothing published"
     driver.next["fault"] = 33
     out = servo.update()
-    assert (servo.state.sm_state, out.status.mode) == ("faulted", "maintenance"), "a latched board fault: not ready"
+    assert (servo.state.sm_state, out.mode) == ("faulted", "maintenance"), "a latched board fault: not ready"
     assert out.diagnostics.mode == "maintenance", "the 1 Hz record carries the same mode as its heartbeat"
-    assert servo.update().status is None, "still faulted: nothing published"
+    assert servo.update().mode is None, "still faulted: nothing published"
     driver.next["fault"] = 0
-    assert (servo.update().status.mode, servo.state.sm_state) == ("operational", "ready"), "cleared: ready again"
+    assert (servo.update().mode, servo.state.sm_state) == ("operational", "ready"), "cleared: ready again"
     asked = servo.update(request=request("get_status"))
-    assert asked.status.mode == "operational", "a get_status answers even when nothing changed"
+    assert asked.mode == "operational", "a get_status answers even when nothing changed"
 
 
-def test_status_says_where_the_component_is_lifecycle_mode_and_activity_in_one_message():
-    """Zach, Daily Note 2026-12-12: "Lifecycle outer / mode/readiness / Activity ... activity levels are within each
-    mode ... for now I think we can emit via a single port". One read: exactly where it is, outer to inner."""
+def test_lifecycle_mode_and_activity_each_have_their_own_port_published_when_they_change():
+    """Zach, 2026-12-12 (PEP 0010, superseding 0009's one message): "Who reads the mode and lifecycle? I feel that
+    actually other machines reach that. wheres no other machines should be reading the diagonsitics which are design for
+    humans ... ok lifecycle, mode, activity, dx each get their own port". Each goes out only when it changes."""
     driver = RecordingServo()
     servo = pt.ServoComponent(driver=driver)
-    first = servo.update().status
-    assert first.where == "active / operational.ready / idle"
-    assert first.path == servo.diagnostic_path()
+    first = servo.update()
+    assert (first.lifecycle, first.mode, first.activity.activity) == ("active", "operational", "idle")
+    assert type(first.mode) is str and first.mode == Mode.OPERATIONAL, "a plain word, a Mode member's value"
+    assert first.activity.path == servo.diagnostic_path()
 
     servo.set_activity(Activity.RUNNING, "homing.j2", "homing J2, 3 of 5", joint="j2", step=3)
-    out = servo.update().status
-    assert out.where == "active / operational.ready / running homing.j2"
-    assert (out.message, out.values) == ("homing J2, 3 of 5", {"joint": "j2", "step": "3"})
-    assert servo.update().status is None, "nothing moved: nothing published"
+    out = servo.update()
+    assert (out.lifecycle, out.mode) == (None, None), "lifecycle and mode did not change: not sent"
+    assert out.activity.where == "running homing.j2"
+    assert (out.activity.message, out.activity.values) == ("homing J2, 3 of 5", {"joint": "j2", "step": "3"})
+    assert servo.update().activity is None, "nothing moved: nothing published"
     servo.set_activity("running", "homing.j2", "homing J2, 4 of 5", joint="j2", step=4)  # its word works too
-    assert servo.update().status.message == "homing J2, 4 of 5", "its own detail changed: published"
+    assert servo.update().activity.message == "homing J2, 4 of 5", "its own detail changed: published"
 
     driver.next["fault"] = 33
-    out = servo.update().status
-    assert out.where == "active / maintenance.faulted / failed homing.j2", "left operational mid-task: it failed"
-    assert out.message == "interrupted: maintenance.faulted"
+    out = servo.update()
+    assert (out.lifecycle, out.mode) == (None, "maintenance") and servo.state.sm_state == "faulted"
+    assert out.activity.where == "failed homing.j2", "left operational mid-task: it failed"
+    assert out.activity.message == "interrupted: maintenance.faulted"
+
+    asked = servo.update(request=request("get_status"))
+    assert (asked.lifecycle, asked.mode, asked.activity.activity) == ("active", "maintenance", "failed"), \
+        "get_status re-sends all three"
+    held = servo.status
+    assert held.where == "active / maintenance.faulted / failed homing.j2", "the three, held as one ComponentStatus"
 
 
 class RezeroingServo(RecordingServo):
@@ -480,12 +490,12 @@ def test_a_utility_the_component_runs_sets_its_activity():
     servo = pt.ServoComponent(driver=RezeroingServo())
     servo.update()
     dry = servo.update(request=request("rezero", dry_run=True))
-    assert dry.status is None, "a dry run did nothing: the activity is unchanged"
+    assert dry.activity is None, "a dry run did nothing: the activity is unchanged"
     out = servo.update(request=request("rezero"))
-    assert out.status.where == "active / operational.ready / succeeded rezero"
-    assert (out.status.message, out.status.values) == ("J1 zero moved by 0.4 deg", {"offset_deg": "0.4"})
+    assert out.activity.where == "succeeded rezero"
+    assert (out.activity.message, out.activity.values) == ("J1 zero moved by 0.4 deg", {"offset_deg": "0.4"})
     unknown = servo.update(request=request("no_such_utility"))
-    assert unknown.response.status == "refused" and unknown.status is None, "an unknown name ran nothing"
+    assert unknown.response.status == "refused" and unknown.activity is None, "an unknown name ran nothing"
 
 
 def test_activity_is_the_standard_vocabulary():
@@ -496,48 +506,48 @@ def test_activity_is_the_standard_vocabulary():
     assert servo.state.activity == "succeeded" and type(servo.state.activity) is str, "State keeps the plain word"
 
 
-class KeepStatus(lk.Component):
-    status = lk.In("std/ComponentStatus", queue=256)
+class KeepWords(lk.Component):
+    """Every word one str port sent, in order (one In each: two optional Ins on one reader do not drain alike)."""
+
+    value = lk.In(str, queue=256)
 
     def activate(self):
-        self.statuses = []
+        self.values = []
 
-    def forward(self, status):
-        self.statuses.append(status)
+    def forward(self, value):
+        self.values.append(value)
 
 
-class KeepRecords(lk.Component):
-    diagnostics = lk.In("std/DiagnosticRecord", queue=256)
-
-    def activate(self):
-        self.records = []
-
-    def forward(self, diagnostics):
-        self.records.append(diagnostics)
+class KeepRecords(KeepWords):
+    value = lk.In("std/DiagnosticRecord", queue=256)
 
 
 def test_a_deactivated_component_still_says_where_it_is_and_keeps_its_heartbeat():
     """like_keras A88: forward stops while inactive, runtime_report keeps coming ~1 Hz; the machine steps there on the
-    lifecycle row, so status reads inactive / maintenance.inactive and the record keeps beating in that mode."""
+    lifecycle row, so the lifecycle and mode ports say inactive / maintenance and the dx record keeps beating."""
     import time
 
     with lk.System(f"cell_{uuid.uuid4().hex[:8]}") as cell:
-        servo, keep, beats = pt.ServoComponent(driver=RecordingServo()), KeepStatus(), KeepRecords()
-        keep(status=servo.status)
-        beats(diagnostics=servo.diagnostics)
+        servo = pt.ServoComponent(driver=RecordingServo())
+        lifecycle, mode, beats = KeepWords(), KeepWords(), KeepRecords()
+        lifecycle(value=servo.lifecycle)
+        mode(value=servo.mode)
+        beats(value=servo.diagnostics)
     deployment = lk.Deployment(cell)
     deployment.place(cell.servo, hz=50)
-    deployment.place(cell.keep, cell.beats, hz=200)
+    deployment.place(cell.lifecycle, cell.mode, cell.beats, hz=200)
     deployment.start()
     try:
         time.sleep(1.5)
-        assert keep.statuses and keep.statuses[-1].where == "active / operational.ready / idle", keep.statuses
+        assert (lifecycle.values[-1], mode.values[-1]) == ("active", "operational"), (lifecycle.values, mode.values)
         deployment.lifecycle.set(cell.servo, "deactivate")
         time.sleep(2.5)
-        assert keep.statuses[-1].where == "inactive / maintenance.inactive / idle", [s.where for s in keep.statuses]
-        assert beats.records[-1].mode == "maintenance", "the heartbeat keeps beating, in the machine's mode"
+        assert (lifecycle.values[-1], mode.values[-1]) == ("inactive", "maintenance"), (lifecycle.values, mode.values)
+        assert servo.state.sm_state == "inactive"
+        assert beats.values[-1].mode == "maintenance", "the dx heartbeat keeps beating, for people"
+        assert lifecycle.values.count("inactive") == 1, "lazy: said once, not every report"
         deployment.lifecycle.set(cell.servo, "activate")
         time.sleep(1.5)
-        assert keep.statuses[-1].where == "active / operational.ready / idle", [s.where for s in keep.statuses]
+        assert (lifecycle.values[-1], mode.values[-1]) == ("active", "operational"), (lifecycle.values, mode.values)
     finally:
         deployment.stop()
