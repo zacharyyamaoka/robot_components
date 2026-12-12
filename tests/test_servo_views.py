@@ -129,11 +129,11 @@ class Reader(lk.Component):
         SEEN.append({"state": state, "dx": dx, "config": j3_config})
 
 
-def cell(component):
+def cell(arm_bus):
+    """The bus is named after the one local that holds it (the block form names a child by its variable)."""
     SEEN.clear()
     with lk.System("viewcell") as system:
         hold = Hold()
-        arm_bus = component
         arm_bus(set_state=hold.command)
         setter = Setter()
         arm_bus.j3(set_config=setter.j3)  # by address: the bus's j3__set_config
