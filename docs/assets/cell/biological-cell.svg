@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif">
+  <!-- A eukaryotic cell drawn for robot_components' "The cell" page, each part labelled with its component analogue.
+       Drawn by hand (no copied artwork) so the public docs carry no third-party image. -->
+  <rect width="900" height="600" rx="14" fill="#131313"/>
+  <defs>
+    <marker id="dot" viewBox="0 0 6 6" refX="3" refY="3" markerWidth="5" markerHeight="5">
+      <circle cx="3" cy="3" r="2.6" fill="#e8e8e8"/>
+    </marker>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#ffcc80"/>
+    </marker>
+  </defs>
+
+  <!-- cytoplasm + double membrane -->
+  <ellipse cx="450" cy="305" rx="282" ry="205" fill="#16262a" stroke="#80cbc4" stroke-width="3"/>
+  <ellipse cx="450" cy="305" rx="272" ry="195" fill="none" stroke="#80cbc4" stroke-width="1.2" opacity="0.6"/>
+
+  <!-- receptors on the left membrane (inputs), ligands docking from outside -->
+  <g stroke="#ffcc80" stroke-width="3" fill="none" stroke-linecap="round">
+    <path d="M190,225 l-18,-4 M172,221 l-10,-12 M172,221 l-12,8"/>
+    <path d="M174,300 l-18,0 M156,300 l-12,-10 M156,300 l-12,10"/>
+    <path d="M190,375 l-18,5 M172,380 l-12,-8 M172,380 l-9,12"/>
+  </g>
+  <g fill="#ffcc80">
+    <circle cx="150" cy="203" r="5"/><circle cx="132" cy="300" r="5"/><circle cx="152" cy="400" r="5"/>
+  </g>
+  <!-- the signal travelling in -->
+  <path d="M205,300 C260,300 270,285 300,280" stroke="#ffcc80" stroke-width="1.6" stroke-dasharray="4 5" fill="none" marker-end="url(#arrow)"/>
+
+  <!-- endoplasmic reticulum folds hugging the nucleus -->
+  <g stroke="#4db6ac" stroke-width="2" fill="none" opacity="0.85">
+    <path d="M468,190 q22,10 30,30 q8,20 30,24 q-22,6 -30,26 q-6,22 -28,30"/>
+    <path d="M484,176 q30,14 40,40 q8,20 34,26 q-26,8 -34,30 q-8,26 -36,36"/>
+    <path d="M498,162 q38,18 50,50 q8,22 38,28"/>
+  </g>
+
+  <!-- nucleus: the functional core -->
+  <ellipse cx="380" cy="280" rx="92" ry="78" fill="#33284f" stroke="#b39ddb" stroke-width="3"/>
+  <ellipse cx="380" cy="280" rx="85" ry="71" fill="none" stroke="#b39ddb" stroke-width="1" opacity="0.6"/>
+  <g stroke="#9575cd" stroke-width="1.6" fill="none" opacity="0.9">
+    <path d="M320,250 q10,-14 22,-2 t22,0 t20,4"/>
+    <path d="M330,310 q12,10 24,-2 t24,2 t22,-6"/>
+    <path d="M410,236 q8,12 20,6 t16,14"/>
+    <path d="M316,282 q6,10 16,4"/>
+  </g>
+  <circle cx="392" cy="272" r="22" fill="#6a55a0" stroke="#d1c4e9" stroke-width="1.5"/>
+  <!-- nuclear pores -->
+  <g fill="#131313"><circle cx="472" cy="280" r="3.5"/><circle cx="380" cy="202" r="3.5"/><circle cx="300" cy="318" r="3.5"/><circle cx="440" cy="338" r="3.5"/></g>
+
+  <!-- mitochondria -->
+  <g>
+    <rect x="236" y="380" width="92" height="40" rx="20" fill="#3b2a1c" stroke="#ffab91" stroke-width="2.2" transform="rotate(-18 282 400)"/>
+    <path d="M250,410 l8,-16 l8,16 l8,-16 l8,16 l8,-16 l8,16 l8,-16 l8,16" stroke="#ffab91" stroke-width="1.4" fill="none" transform="rotate(-18 282 400)"/>
+    <rect x="548" y="410" width="80" height="34" rx="17" fill="#3b2a1c" stroke="#ffab91" stroke-width="2.2" transform="rotate(12 588 427)"/>
+    <path d="M560,435 l7,-14 l7,14 l7,-14 l7,14 l7,-14 l7,14 l7,-14 l7,14" stroke="#ffab91" stroke-width="1.4" fill="none" transform="rotate(12 588 427)"/>
+  </g>
+
+  <!-- Golgi stack -->
+  <g stroke="#f48fb1" stroke-width="3" fill="none" stroke-linecap="round">
+    <path d="M592,250 q24,26 0,56"/><path d="M604,244 q28,32 0,68"/><path d="M616,240 q30,36 0,76"/><path d="M628,238 q30,38 0,80"/>
+  </g>
+  <!-- vesicles leaving the Golgi and fusing with the membrane (outputs) -->
+  <g fill="#f48fb1"><circle cx="660" cy="262" r="6"/><circle cx="684" cy="290" r="7"/><circle cx="706" cy="318" r="6"/></g>
+  <path d="M718,334 q12,4 18,-4" stroke="#f48fb1" stroke-width="3" fill="none"/>
+  <g fill="#f48fb1" opacity="0.8"><circle cx="756" cy="322" r="3"/><circle cx="768" cy="334" r="2.5"/><circle cx="760" cy="344" r="2"/></g>
+
+  <!-- ribosomes -->
+  <g fill="#cfd8dc" opacity="0.7">
+    <circle cx="520" cy="230" r="2"/><circle cx="540" cy="262" r="2"/><circle cx="506" cy="300" r="2"/><circle cx="252" cy="250" r="2"/>
+    <circle cx="270" cy="340" r="2"/><circle cx="460" cy="420" r="2"/><circle cx="500" cy="400" r="2"/><circle cx="420" cy="150" r="2"/>
+    <circle cx="300" cy="190" r="2"/><circle cx="640" cy="380" r="2"/><circle cx="350" cy="440" r="2"/><circle cx="560" cy="180" r="2"/>
+  </g>
+
+  <!-- the cell cycle with its checkpoints: a state machine -->
+  <g transform="translate(470 440)">
+    <circle r="34" fill="none" stroke="#fff59d" stroke-width="2" stroke-dasharray="48 5.4"/>
+    <g fill="#fff59d" font-size="11" font-weight="600" text-anchor="middle">
+      <text x="0" y="-38">G1</text><text x="44" y="4">S</text><text x="0" y="48">G2</text><text x="-46" y="4">M</text>
+    </g>
+    <g fill="#131313" stroke="#fff59d" stroke-width="1.5"><rect x="-4" y="-38" width="8" height="8" transform="rotate(45 0 -34)"/><rect x="-4" y="30" width="8" height="8" transform="rotate(45 0 34)"/></g>
+  </g>
+
+  <!-- labels + leaders -->
+  <g font-size="15" fill="#f2f2f2" font-weight="700">
+    <text x="300" y="40">Nucleus</text>
+    <text x="16" y="150">Receptors</text>
+    <text x="16" y="470">Mitochondria, ER, Golgi</text>
+    <text x="700" y="160">Membrane</text>
+    <text x="760" y="400">Vesicles out</text>
+    <text x="580" y="545">Cell-cycle checkpoints</text>
+    <text x="40" y="545">Cytoplasm</text>
+  </g>
+  <g font-size="13" fill="#a7b4b6">
+    <text x="300" y="58">the functional core: my_function()</text>
+    <text x="300" y="74">pure: holds the recipe, makes the decision</text>
+    <text x="16" y="168">input ports: only a typed</text>
+    <text x="16" y="184">message binds (set_state,</text>
+    <text x="16" y="200">set_config, data, control)</text>
+    <text x="16" y="488">helper functions</text>
+    <text x="16" y="504">data_sync(), result_handler(),</text>
+    <text x="16" y="520">diagnostics()</text>
+    <text x="700" y="178">the boundary: like_keras ports</text>
+    <text x="700" y="194">nothing crosses except</text>
+    <text x="700" y="210">through a port</text>
+    <text x="760" y="418">output ports</text>
+    <text x="760" y="434">state, data, logs,</text>
+    <text x="760" y="450">dx, status</text>
+    <text x="580" y="563">the State Machine → status</text>
+    <text x="580" y="579">(G1 → S → G2 → M, gated)</text>
+    <text x="40" y="563">state + config: held inside,</text>
+    <text x="40" y="579">injected from outside</text>
+  </g>
+  <g stroke="#e8e8e8" stroke-width="1" fill="none" opacity="0.7" marker-end="url(#dot)">
+    <path d="M330,80 L360,205"/>
+    <path d="M110,205 L140,215"/>
+    <path d="M120,452 L262,404"/>
+    <path d="M700,215 L700,236"/>
+    <path d="M800,385 L740,336"/>
+    <path d="M620,528 L500,470"/>
+    <path d="M110,532 L220,440"/>
+  </g>
+</svg>

@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1190 620" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14">
+  <!-- Functional core, component shell, hardware interface: the cell drawn as ports and adapters (hexagonal architecture). -->
+  <rect width="1190" height="620" rx="14" fill="#131313"/>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#cfd8dc"/>
+    </marker>
+  </defs>
+
+  <!-- outer hexagon: the component (inner IO shell) -->
+  <polygon points="582,185 400,80 218,185 218,395 400,500 582,395" fill="#16262a" stroke="#80cbc4" stroke-width="3"/>
+  <!-- inner hexagon: the functional core -->
+  <polygon points="492,237 400,184 308,237 308,343 400,396 492,343" fill="#33284f" stroke="#b39ddb" stroke-width="3"/>
+
+  <text x="400" y="248" fill="#f2f2f2" font-size="17" font-weight="700" text-anchor="middle">Functional core</text>
+  <text x="400" y="272" fill="#d1c4e9" text-anchor="middle">the nucleus</text>
+  <g fill="#a7b4b6" font-size="13" text-anchor="middle">
+    <text x="400" y="300">my_function(), observe(),</text>
+    <text x="400" y="317">diagnose(), transition()</text>
+    <text x="400" y="342">pure: no I/O, no clock,</text>
+    <text x="400" y="359">callable from a script</text>
+  </g>
+
+  <text x="400" y="118" fill="#f2f2f2" font-size="16" font-weight="700" text-anchor="middle">Component: the inner IO shell</text>
+  <text x="400" y="138" fill="#a7b4b6" font-size="13" text-anchor="middle">the membrane · robot_components on like_keras</text>
+  <g fill="#a7b4b6" font-size="13" text-anchor="middle">
+    <text x="400" y="418">holds state + config (injected),</text>
+    <text x="400" y="434">runs the state machine, ticks async</text>
+  </g>
+
+  <!-- driving side: like_keras ports on the left face -->
+  <g fill="#80cbc4" stroke="#131313" stroke-width="2">
+    <circle cx="218" cy="225" r="8"/><circle cx="218" cy="265" r="8"/><circle cx="218" cy="305" r="8"/><circle cx="218" cy="345" r="8"/>
+  </g>
+  <g fill="#cfd8dc" font-size="12" text-anchor="end">
+    <text x="206" y="221">set_state · set_config</text>
+    <text x="206" y="261">request · control</text>
+    <text x="206" y="301">current_state · config</text>
+    <text x="206" y="341">diagnostics · status · log</text>
+  </g>
+  <text x="30" y="200" fill="#f2f2f2" font-weight="700">Driving side</text>
+  <text x="30" y="380" fill="#a7b4b6" font-size="13">other components,</text>
+  <text x="30" y="397" fill="#a7b4b6" font-size="13">RobotDx, a System,</text>
+  <text x="30" y="414" fill="#a7b4b6" font-size="13">over like_keras ports</text>
+
+  <!-- driven side: the Protocol is the port on the right face -->
+  <rect x="570" y="268" width="24" height="44" rx="4" fill="#ffcc80" stroke="#131313" stroke-width="2"/>
+  <text x="580" y="346" fill="#ffcc80" font-weight="700" text-anchor="end">ServoDriver</text>
+  <text x="580" y="363" fill="#ffcc80" font-size="12" text-anchor="end">(a Protocol)</text>
+
+  <!-- adapters: the hardware interface (outer IO shell) -->
+  <rect x="690" y="70" width="340" height="460" rx="14" fill="none" stroke="#ffcc80" stroke-width="2" stroke-dasharray="8 6"/>
+  <text x="710" y="100" fill="#f2f2f2" font-size="16" font-weight="700">Hardware interface: the outer IO shell</text>
+  <text x="710" y="120" fill="#a7b4b6" font-size="13">adapters · robot_drivers + driver_* · plain Python</text>
+
+  <g>
+    <rect x="710" y="160" width="230" height="70" rx="10" fill="#2b2417" stroke="#ffcc80" stroke-width="2"/>
+    <text x="724" y="188" fill="#f2f2f2" font-weight="700">real</text>
+    <text x="724" y="210" fill="#a7b4b6" font-size="12">MoteusServoPart (driver_moteus)</text>
+    <rect x="710" y="255" width="230" height="70" rx="10" fill="#2b2417" stroke="#ffcc80" stroke-width="2"/>
+    <text x="724" y="283" fill="#f2f2f2" font-weight="700">twin</text>
+    <text x="724" y="305" fill="#a7b4b6" font-size="12">same driver on a robot_models model</text>
+    <rect x="710" y="350" width="230" height="70" rx="10" fill="#2b2417" stroke="#ffcc80" stroke-width="2"/>
+    <text x="724" y="378" fill="#f2f2f2" font-weight="700">ideal / replay</text>
+    <text x="724" y="400" fill="#a7b4b6" font-size="12">IdealServo, a recorded session</text>
+  </g>
+  <g stroke="#cfd8dc" stroke-width="1.6" fill="none">
+    <path d="M594,290 C650,290 650,195 706,195" marker-end="url(#a)"/>
+    <path d="M594,290 L706,290" marker-end="url(#a)"/>
+    <path d="M594,290 C650,290 650,385 706,385" marker-end="url(#a)"/>
+    <path d="M940,195 L1040,195" marker-end="url(#a)"/>
+  </g>
+  <text x="1046" y="190" fill="#f2f2f2" font-size="13" font-weight="700">the world</text>
+  <text x="1046" y="207" fill="#a7b4b6" font-size="12">motors, CAN bus,</text>
+  <text x="1046" y="222" fill="#a7b4b6" font-size="12">cameras</text>
+  <text x="710" y="462" fill="#a7b4b6" font-size="13">swap the adapter, never the component:</text>
+  <text x="710" y="480" fill="#a7b4b6" font-size="13">sim → real is one switch</text>
+  <text x="710" y="508" fill="#a7b4b6" font-size="13">driver ladder ends here: D0 → D3 protocol</text>
+
+  <!-- dependency rule -->
+  <text x="30" y="560" fill="#f2f2f2" font-weight="700">Dependencies point inward.</text>
+  <text x="30" y="582" fill="#a7b4b6" font-size="13">The core imports nothing of ours. The component imports the core and the Protocol (stdlib + robot_msgs). A driver imports only</text>
+  <text x="30" y="600" fill="#a7b4b6" font-size="13">robot_msgs and its vendor SDK: it satisfies the Protocol by having the calls, never by importing the component.</text>
+</svg>

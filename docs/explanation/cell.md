@@ -1,6 +1,85 @@
 # The cell: inside a RobotComponent
 
-Zach's drawing of a component, "the cell of the system" (2026-09-04, vault `Projects/bbox-ui/Components/DP -
+A `RobotComponent` is drawn like a biological cell on purpose. A pure **functional core**, the nucleus, makes every
+decision. A **membrane** of typed ports is the only way in or out. Everything that holds state or talks to the outside
+world lives in the shell between the two.
+
+<div class="grid" markdown>
+
+<figure markdown>
+![Zach's sketch of a component: inputs on the left, a config and a state variable, data_sync, my_function, result_handler, diagnostics and a State Machine inside, outputs config, state, logs, data, dx and status on the right](../assets/cell/component-cell-sketch.png)
+<figcaption>The component, as Zach drew it (2026-12-11)</figcaption>
+</figure>
+
+<figure markdown>
+![A eukaryotic cell with each part labelled by its component analogue: nucleus = functional core, receptors = input ports, membrane = like_keras ports, vesicles = output ports, organelles = helper functions, cell-cycle checkpoints = the state machine, cytoplasm = state and config](../assets/cell/biological-cell.svg)
+<figcaption>A eukaryotic cell, each part labelled with its counterpart</figcaption>
+</figure>
+
+</div>
+
+| In a cell | In a component | In the code |
+|---|---|---|
+| **Nucleus**: holds the recipe, decides what gets made | the **functional core**, `my_function()`: pure, no I/O | `step`; a part's `observe`, robot_diagnostics' `diagnose` |
+| **Receptors**: only a matching signal binds | **input ports**: only a typed robot_msgs message gets in | `set_state`, `set_config`, `request`, `control` |
+| **Membrane**: nothing crosses except through a protein | the **boundary**: like_keras ports, the only way in or out | `RobotComponent`'s standard ports |
+| **Vesicles out**: what the cell secretes | **output ports** | `current_state`, `current_config`, `diagnostics`, `status`, `log` |
+| **Organelles**: ER, Golgi, mitochondria | **helper functions** around the core | `data_sync()`, `result_handler()`, `diagnostics()` |
+| **Cell-cycle checkpoints**: G1 → S → G2 → M, each gated | the **State Machine** → `status` | `machines/*.scxml`, stepped by `status.py` |
+| **Cytoplasm**: what the cell holds | **state + config**, held inside, injected from outside | `state.current_state`, `state.current_config` |
+| **Tissue**: cells wired to cells, never a cell inside a cell | **the System**: components are atomic, wired from outside | like_keras `System` / `Deployment` |
+
+## The 5Cs on the drawing
+
+Herman Bruyninckx's 5C model splits any robot software into **Computation** (what each activity does),
+**Communication** (how data moves between activities), **Coordination** (when, whether, in which mode),
+**Configuration** (with what values), and **Composition**, which is how the other four nest. The sketch already
+carves along those lines, and every box falls in exactly one concern. Composition is the dashed frame around the
+cell: it happens outside, in the System that wires cells together.
+
+![The component sketch with the five concerns shaded: config and set_config blue (Configuration); the port columns on the left and right teal (Communication); my_function, data_sync, result_handler and diagnostics purple (Computation); the State Machine yellow (Coordination); a dashed pink frame around everything (Composition)](../assets/cell/component-cell-5c.svg)
+
+## Two shells: the component and the hardware interface
+
+Functional core / imperative shell is one ring. A robot needs two. The **component** is the inner IO shell: it
+holds state and config, runs the state machine, and talks to other components over like_keras ports. The
+**hardware interface** is the outer IO shell: the driver that talks to the motor, the bus or the camera.
+
+Drawn as ports and adapters (hexagonal architecture), the driver protocol (`ServoDriver`, `CameraDriver`, ...) is the
+*port* on the driven side, and every driver is an *adapter* that plugs into it: the real `MoteusServoPart`, the same
+driver running its twin on a robot_models model, or an `IdealServo` / recorded replay. Swapping the adapter never
+touches the component. That is why sim → real is one switch, and why the driver ladder ends at **D3 protocol**:
+everything above it (wrapping, ports, RobotDx) is this package's job, tested by the
+[component ladder](../reference/ladder.md).
+
+![Hexagonal view: an inner hexagon labelled functional core (my_function, observe, diagnose, transition; pure), an outer hexagon labelled component (like_keras ports on the driving side to the left), a ServoDriver protocol port on the right, and outside it the hardware interface with three adapters: real MoteusServoPart, twin on a robot_models model, ideal / replay](../assets/cell/two-shells-hexagonal.svg)
+## Prior art
+
+None of this is new, and that is the point. The same shape keeps being rediscovered:
+
+- **Objects as cells.** Alan Kay described Smalltalk's objects as biological cells, or computers on a network,
+  that can only talk to each other by message (*The Early History of Smalltalk*, 1993). Here, the ports are the
+  messages.
+- **Functional core, imperative shell.** Gary Bernhardt (*Boundaries*, 2012): every decision lives in a pure core;
+  a thin shell does the I/O. Here, the core is `my_function()`; the shell is the component plus the driver.
+- **Hexagonal architecture / ports and adapters.** Alistair Cockburn (2005): the application sits in the middle,
+  talks to the world only through ports, and each technology gets an adapter, with a test adapter beside the real
+  one. Here, the driver protocol is the port, the driver is the adapter, and the twin is the test adapter.
+- **Onion and clean architecture.** Jeffrey Palermo (2008) and Robert C. Martin (2012): concentric rings, with
+  every source dependency pointing inward. Here, the import rules that `tests/test_import_direction.py` (in this
+  repo) and robot_drivers' `test_plain_python.py` enforce.
+- **The 5Cs.** Herman Bruyninckx (KU Leuven): Computation, Communication, Coordination and Configuration as
+  separable concerns, with Composition as the operator over the four (above).
+- **RobMoSys.** The EU Horizon 2020 project (2017–2021) on composable robot software, built on Bruyninckx's
+  separation of concerns: components with explicit service ports, and "early binding of semantics, late binding of
+  technology". Here, the protocol fixes the meaning early, and the driver chooses the technology late.
+- **Cleanroom box structures.** Harlan Mills et al., IBM (1980s): black box → state box → clear box, pulling hidden
+  state out of a function so that it is passed in and handed back. Here, `state` and `config` are injected, never
+  hard-coded.
+
+## Redrawn from the code
+
+Zach's earlier drawing of a component, "the cell of the system" (2026-09-04, vault `Projects/bbox-ui/Components/DP -
 Component.md`), redrawn from the code. Solid boxes are built; dashed ones are drawn but not built yet.
 
 ```mermaid
