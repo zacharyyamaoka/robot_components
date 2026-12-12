@@ -76,9 +76,8 @@ def step(machine: Machine, sm_state: str, inputs: Mapping[str, Any]) -> tuple[st
 
     `sm_state` "" (or a state this machine does not have, e.g. after a live swap of the file) starts from its initial
     state; a std.MODES word starts from that box's first state, so a caller that only kept a status still works."""
-    if sm_state in machine.groups:
-        sm_state = machine._enter(sm_state)
-    after = machine.step(sm_state if sm_state in machine.states else None, inputs, event="tick")
+    known = sm_state in machine.states or sm_state in machine.groups
+    after = machine.step(sm_state if known else None, inputs, event="tick")
     return after, machine.box_of(after)
 
 
