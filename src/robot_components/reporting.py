@@ -34,6 +34,19 @@ REPORT_WINDOW_S = 1.0  # like_keras reports "about once a second" (CONTRACT §15
 OVERRUN_WARN_SHARE = 0.01  # skipped ticks above 1 % of the ticks a report expected warn
 
 
+def period_of(component) -> float | None:
+    """The component's tick period in seconds, or None. WHY (2026-12-11): like_keras' Component has ``period()`` as a METHOD
+    (CONTRACT §15 A20) while its runtime record keeps ``period`` as a number; ``getattr(self, "period")`` handed the bound method
+    to ``overrun_is_a_problem``, whose ``period_s > 0`` raised TypeError inside every component's ``runtime_report``."""
+    value = getattr(component, "period", None)
+    if callable(value):
+        try:
+            value = value()
+        except Exception:  # noqa: BLE001  WHY: before activate it may not know its group yet
+            return None
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
 def overrun_is_a_problem(overruns: int, period_s: float | None = None) -> bool:
     """Skipped ticks as a pattern, not one late tick under ordinary host load.
 
@@ -89,7 +102,7 @@ class Reports:
         if "metrics" in ports:
             self.send("metrics", metrics_message(report))
         if "diagnostics" in ports:
-            level, code, message = runtime_condition(report, getattr(self, "period", None)) or (
+            level, code, message = runtime_condition(report, period_of(self)) or (
                 ("unknown" if report.mode == "initialization" else "ok"), "", "")
             self.send("diagnostics", DiagnosticRecord(
                 header=Header(stamp=report.now), path=report.path, level=level, code=code, message=message,

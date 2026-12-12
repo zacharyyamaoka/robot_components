@@ -86,7 +86,7 @@ from typing import TYPE_CHECKING, Any
 from like_keras.component import Component, In, Out, path
 
 from robot_components.diagnostics import dx_due
-from robot_components.reporting import SEVERITY, log_message, metrics_message, runtime_condition
+from robot_components.reporting import SEVERITY, log_message, metrics_message, period_of, runtime_condition
 
 if TYPE_CHECKING:
     import logging
@@ -296,7 +296,7 @@ class RobotComponent(Component):
     def runtime_report(self, report: RuntimeReport) -> None:
         """About once a second: hold what the runtime saw for the next diagnostics; publish the metrics; and when the
         component no longer steps (its group stopped, or nothing reaches it), publish the diagnostics here."""
-        self.__dict__["_rc_condition"] = runtime_condition(report, getattr(self, "period", None))
+        self.__dict__["_rc_condition"] = runtime_condition(report, period_of(self))
         self.send("metrics", metrics_message(report))
         steps = report.numbers.get("steps", 0.0)
         idle = steps == self.__dict__.get("_rc_steps")
