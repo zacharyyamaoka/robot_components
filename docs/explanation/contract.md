@@ -3,6 +3,13 @@
 What goes in, what comes out, and what it refuses. Anything a caller may rely on is written here; anything not
 written here may change. Why: [0002](../peps/0002-robot-components.md).
 
+```mermaid
+flowchart LR
+  given([set_config, request, control, set_state]) --> comp[RobotComponent over a driver]
+  comp --> out([current_state, current_config, diagnostics, status, response])
+  comp -.-> refused{{refused: missing driver call, wrong camera kind, disabled control, unknown utility}}
+```
+
 ## In
 
 Every `RobotComponent`:
