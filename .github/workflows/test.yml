@@ -9,6 +9,8 @@ jobs:
         python: ["3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # check_changes.py diffs against the push's base
       - uses: astral-sh/setup-uv@v6
       # WHY --no-sources and the siblings from their GitHub main (robot_joint_limits' test.yml shape): pyproject's
       # [tool.uv.sources] are this machine's checkouts, and PyPI has none of them at the versions pinned here (the
@@ -28,3 +30,12 @@ jobs:
             "robot-drivers @ git+https://github.com/zacharyyamaoka/robot_drivers@main" \
             -e .
       - run: BAM_LANE_NO_DEVICES=1 .venv/bin/python -m pytest -q
+      # versioning/1 §6 + §10: a src/ change carries a changes/ fragment; contract.json matches the classes.
+      - name: contract.json current
+        run: .venv/bin/python tools/contract.py check
+      - name: change fragment
+        if: matrix.python == '3.13'
+        run: |
+          BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then BASE=HEAD~1; fi
+          python3 tools/check_changes.py --base "$BASE"

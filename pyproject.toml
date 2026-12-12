@@ -69,5 +69,44 @@ robot-models-lib = { path = "/home/bam/robot_models", editable = true }
 robot-state-machine = { path = "/home/bam/robot_state_machine", editable = true }
 robot-drivers = { path = "/home/bam/robot_drivers", editable = true }
 
+[tool.towncrier]
+# WHY towncrier (versioning/1, Zach 2026-12-12): one fragment per change in changes/, so parallel lanes never fight over
+# CHANGELOG.md; tools/release.py turns them into a version section and the bump. issue_format "" hides the slug.
+directory = "changes"
+filename = "CHANGELOG.md"
+start_string = "<!-- towncrier release notes start -->\n"
+title_format = "## {version} — {project_date}"
+issue_format = ""
+
+[[tool.towncrier.type]]
+directory = "breaking"
+name = "Breaking"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "added"
+name = "Added"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "changed"
+name = "Changed"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "deprecated"
+name = "Deprecated"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "fixed"
+name = "Fixed"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "trivial"
+name = "Trivial"
+showcontent = false
+
 [tool.ruff]
 line-length = 120

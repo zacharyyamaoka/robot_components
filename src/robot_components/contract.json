@@ -1,0 +1,721 @@
+{
+ "components": {
+  "CameraComponent": {
+   "config": {
+    "dx": "CameraDiagnostics",
+    "dx_period_s": "float",
+    "utilities": "tuple[tuple[str, str, str, str], ...]"
+   },
+   "impl": "robot_components.camera:CameraComponent",
+   "ports": {
+    "activity": {
+     "dir": "out",
+     "monitor": false,
+     "type": "std/ActivityStatus"
+    },
+    "camera_info": {
+     "dir": "out",
+     "monitor": false,
+     "type": "sensor/CameraInfo"
+    },
+    "compressed": {
+     "dir": "out",
+     "monitor": false,
+     "type": "sensor/CompressedImage"
+    },
+    "control": {
+     "dir": "in",
+     "monitor": false,
+     "type": "python:builtins.bool"
+    },
+    "current_config": {
+     "dir": "out",
+     "monitor": false,
+     "type": "sensor/CameraConfig"
+    },
+    "current_state": {
+     "dir": "out",
+     "monitor": false,
+     "type": "sensor/Image"
+    },
+    "diagnostics": {
+     "dir": "out",
+     "monitor": true,
+     "type": "std/DiagnosticRecord"
+    },
+    "lifecycle": {
+     "dir": "out",
+     "monitor": false,
+     "type": "python:builtins.str"
+    },
+    "log": {
+     "dir": "out",
+     "monitor": true,
+     "type": "std/LogRecord"
+    },
+    "metrics": {
+     "dir": "out",
+     "monitor": true,
+     "type": "std/Metrics"
+    },
+    "mode": {
+     "dir": "out",
+     "monitor": false,
+     "type": "python:builtins.str"
+    },
+    "request": {
+     "dir": "in",
+     "monitor": false,
+     "type": "interaction/CommandRequest"
+    },
+    "response": {
+     "dir": "out",
+     "monitor": false,
+     "type": "interaction/UserResponse"
+    },
+    "set_config": {
+     "dir": "in",
+     "monitor": false,
+     "type": "sensor/CameraConfig"
+    }
+   }
+  },
+  "CanBusComponent": {
+   "config": {
+    "dx": "CanBusDiagnostics",
+    "dx_period_s": "float",
+    "utilities": "tuple[tuple[str, str, str, str], ...]"
+   },
+   "impl": "robot_components.can_bus:CanBusComponent",
+   "ports": {
+    "activity": {
+     "dir": "out",
+     "monitor": false,
+     "type": "std/ActivityStatus"
+    },
+    "control": {
+     "dir": "in",
+     "monitor": false,
+     "type": "python:builtins.bool"
+    },
+    "current_config": {
+     "dir": "out",
+     "monitor": false,
+     "type": "control/CanBusConfig"
+    },
+    "current_state": {
+     "dir": "out",
+     "monitor": false,
+     "type": "control/CanBusStatus"
+    },
+    "diagnostics": {
+     "dir": "out",
+     "monitor": true,
+     "type": "std/DiagnosticRecord"
+    },
+    "lifecycle": {
+     "dir": "out",
+     "monitor": false,
+     "type": "python:builtins.str"
+    },
+    "log": {
+     "dir": "out",
+     "monitor": true,
+     "type": "std/LogRecord"
+    },
+    "metrics": {
+     "dir": "out",
+     "monitor": true,
+     "type": "std/Metrics"
+    },
+    "mode": {
+     "dir": "out",
+     "monitor": false,
+     "type": "python:builtins.str"
+    },
+    "request": {
+     "dir": "in",
+     "monitor": false,
+     "type": "interaction/CommandRequest"
+    },
+    "response": {
+     "dir": "out",
+     "monitor": false,
+     "type": "interaction/UserResponse"
+    },
+    "set_config": {
+     "dir": "in",
+     "monitor": false,
+     "type": "control/CanBusConfig"
+    }
+   }
+  },
+  "ConveyorComponent": {
+   "config": {
+    "dx": "ConveyorDiagnostics",
+    "dx_period_s": "float",
+    "utilities": "tuple[tuple[str, str, str, str], ...]"
+   },
+   "impl": "robot_components.conveyor:ConveyorComponent",
+   "ports": {
+    "activity": {
+     "dir": "out",
+     "monitor": false,
+     "type": "std/ActivityStatus"
+    },
+    "control": {
+     "dir": "in",
+     "monitor": false,
+     "type": "python:builtins.bool"
+    },
+    "current_config": {
+     "dir": "out",
+     "monitor": false,
+     "type": "python:builtins.object"
+    },
+    "current_state": {
+     "dir": "out",
+     "monitor": false,
+     "type": "sensor/JointState"
+    },
+    "diagnostics": {
+     "dir": "out",
+     "monitor": true,
+     "type": "std/DiagnosticRecord"
+    },
+    "lifecycle": {
+     "dir": "out",
+     "monitor": false,
+     "type": "python:builtins.str"
+    },
+    "log": {
+     "dir": "out",
+     "monitor": true,
+     "type": "std/LogRecord"
+    },
+    "metrics": {
+     "dir": "out",
+     "monitor": true,
+     "type": "std/Metrics"
+    },
+    "mode": {
+     "dir": "out",
+     "monitor": false,
+     "type": "python:builtins.str"
+    },
+    "request": {
+     "dir": "in",
+     "monitor": false,
+     "type": "interaction/CommandRequest"
+    },
+    "response": {
+     "dir": "out",
+     "monitor": false,
+     "type": "interaction/UserResponse"
+    },
+    "set_config": {
+     "dir": "in",
+     "monitor": false,
+     "type": "python:builtins.object"
+    },
+    "set_state": {
+     "dir": "in",
+     "monitor": false,
+     "type": "control/ServoCommand"
+    }
+   }
+  },
+  "HyperspectralCameraComponent": {
+   "config": {
+    "dx": "HyperspectralCameraDiagnostics",
+    "dx_period_s": "float",
+    "utilities": "tuple[tuple[str, str, str, str], ...]"
+   },
+   "impl": "robot_components.camera:HyperspectralCameraComponent",
+   "ports": {
+    "activity": {
+     "dir": "out",
+     "monitor": false,
+     "type": "std/ActivityStatus"
+    },
+    "camera_info": {
+     "dir": "out",
+     "monitor": false,
+     "type": "sensor/CameraInfo"
+    },
+    "compressed": {
+     "dir": "out",
+     "monitor": false,
+     "type": "sensor/CompressedImage"
+    },
+    "control": {
+     "dir": "in",
+     "monitor": false,
+     "type": "python:builtins.bool"
+    },
+    "current_config": {
+     "dir": "out",
+     "monitor": false,
+     "type": "sensor/CameraConfig"
+    },
+    "current_state": {
+     "dir": "out",
+     "monitor": false,
+     "type": "python:builtins.object"
+    },
+    "diagnostics": {
+     "dir": "out",
+     "monitor": true,
+     "type": "std/DiagnosticRecord"
+    },
+    "lifecycle": {
+     "dir": "out",
+     "monitor": false,
+     "type": "python:builtins.str"
+    },
+    "log": {
+     "dir": "out",
+     "monitor": true,
+     "type": "std/LogRecord"
+    },
+    "metrics": {
+     "dir": "out",
+     "monitor": true,
+     "type": "std/Metrics"
+    },
+    "mode": {
+     "dir": "out",
+     "monitor": false,
+     "type": "python:builtins.str"
+    },
+    "request": {
+     "dir": "in",
+     "monitor": false,
+     "type": "interaction/CommandRequest"
+    },
+    "response": {
+     "dir": "out",
+     "monitor": false,
+     "type": "interaction/UserResponse"
+    },
+    "set_config": {
+     "dir": "in",
+     "monitor": false,
+     "type": "sensor/CameraConfig"
+    }
+   }
+  },
+  "LifecycleBridge": {
+   "config": {},
+   "impl": "robot_components.lifecycle_bridge:LifecycleBridge",
+   "ports": {
+    "lifecycle_request": {
+     "dir": "in",
+     "monitor": false,
+     "type": "std/LifecycleRequest"
+    },
+    "lifecycle_response": {
+     "dir": "out",
+     "monitor": false,
+     "type": "interaction/UserResponse"
+    }
+   }
+  },
+  "ReadySignal": {
+   "config": {},
+   "impl": "robot_components.ready:ReadySignal",
+   "ports": {
+    "downstream_ready": {
+     "dir": "in",
+     "monitor": false,
+     "type": "control/SwitchState"
+    },
+    "local_ready": {
+     "dir": "in",
+     "monitor": false,
+     "type": "control/SwitchState"
+    },
+    "ready": {
+     "dir": "out",
+     "monitor": false,
+     "type": "control/SwitchState"
+    }
+   }
+  },
+  "RgbdCameraComponent": {
+   "config": {
+    "dx": "RgbdCameraDiagnostics",
+    "dx_period_s": "float",
+    "utilities": "tuple[tuple[str, str, str, str], ...]"
+   },
+   "impl": "robot_components.camera:RgbdCameraComponent",
+   "ports": {
+    "activity": {
+     "dir": "out",
+     "monitor": false,
+     "type": "std/ActivityStatus"
+    },
+    "camera_info": {
+     "dir": "out",
+     "monitor": false,
+     "type": "sensor/CameraInfo"
+    },
+    "compressed": {
+     "dir": "out",
+     "monitor": false,
+     "type": "sensor/CompressedImage"
+    },
+    "control": {
+     "dir": "in",
+     "monitor": false,
+     "type": "python:builtins.bool"
+    },
+    "current_config": {
+     "dir": "out",
+     "monitor": false,
+     "type": "sensor/CameraConfig"
+    },
+    "current_state": {
+     "dir": "out",
+     "monitor": false,
+     "type": "sensor/Image"
+    },
+    "depth": {
+     "dir": "out",
+     "monitor": false,
+     "type": "sensor/Image"
+    },
+    "diagnostics": {
+     "dir": "out",
+     "monitor": true,
+     "type": "std/DiagnosticRecord"
+    },
+    "lifecycle": {
+     "dir": "out",
+     "monitor": false,
+     "type": "python:builtins.str"
+    },
+    "log": {
+     "dir": "out",
+     "monitor": true,
+     "type": "std/LogRecord"
+    },
+    "metrics": {
+     "dir": "out",
+     "monitor": true,
+     "type": "std/Metrics"
+    },
+    "mode": {
+     "dir": "out",
+     "monitor": false,
+     "type": "python:builtins.str"
+    },
+    "request": {
+     "dir": "in",
+     "monitor": false,
+     "type": "interaction/CommandRequest"
+    },
+    "response": {
+     "dir": "out",
+     "monitor": false,
+     "type": "interaction/UserResponse"
+    },
+    "set_config": {
+     "dir": "in",
+     "monitor": false,
+     "type": "sensor/CameraConfig"
+    }
+   }
+  },
+  "ServedHardwareInterface": {
+   "config": {},
+   "impl": "robot_components.hardware_interface:ServedHardwareInterface",
+   "ports": {
+    "command": {
+     "dir": "in",
+     "monitor": false,
+     "type": "control/ServoCommand"
+    },
+    "defines": {
+     "dir": "in",
+     "monitor": false,
+     "type": "sensor/JointState"
+    },
+    "diagnostics": {
+     "dir": "out",
+     "monitor": true,
+     "type": "std/DiagnosticRecord"
+    },
+    "log": {
+     "dir": "out",
+     "monitor": true,
+     "type": "std/LogRecord"
+    },
+    "metrics": {
+     "dir": "out",
+     "monitor": true,
+     "type": "std/Metrics"
+    },
+    "state": {
+     "dir": "out",
+     "monitor": false,
+     "type": "control/ServoState"
+    }
+   }
+  },
+  "ServoBusComponent": {
+   "config": {
+    "dx": "ServoDiagnostics",
+    "dx_period_s": "float",
+    "not_heard_after": "int",
+    "utilities": "tuple[tuple[str, str, str, str], ...]"
+   },
+   "impl": "robot_components.servo_bus:ServoBusComponent",
+   "ports": {
+    "activity": {
+     "dir": "out",
+     "monitor": false,
+     "type": "std/ActivityStatus"
+    },
+    "control": {
+     "dir": "in",
+     "monitor": false,
+     "type": "python:builtins.bool"
+    },
+    "current_config": {
+     "dir": "out",
+     "monitor": false,
+     "type": "control/ServoConfig"
+    },
+    "current_state": {
+     "dir": "out",
+     "monitor": false,
+     "type": "control/ServoState"
+    },
+    "diagnostics": {
+     "dir": "out",
+     "monitor": true,
+     "type": "std/DiagnosticRecord"
+    },
+    "lifecycle": {
+     "dir": "out",
+     "monitor": false,
+     "type": "python:builtins.str"
+    },
+    "log": {
+     "dir": "out",
+     "monitor": true,
+     "type": "std/LogRecord"
+    },
+    "metrics": {
+     "dir": "out",
+     "monitor": true,
+     "type": "std/Metrics"
+    },
+    "mode": {
+     "dir": "out",
+     "monitor": false,
+     "type": "python:builtins.str"
+    },
+    "request": {
+     "dir": "in",
+     "monitor": false,
+     "type": "interaction/CommandRequest"
+    },
+    "response": {
+     "dir": "out",
+     "monitor": false,
+     "type": "interaction/UserResponse"
+    },
+    "set_config": {
+     "dir": "in",
+     "monitor": false,
+     "type": "control/ServoConfig"
+    },
+    "set_state": {
+     "dir": "in",
+     "monitor": false,
+     "type": "control/ServoCommand"
+    }
+   }
+  },
+  "ServoComponent": {
+   "config": {
+    "dx": "ServoDiagnostics",
+    "dx_period_s": "float",
+    "utilities": "tuple[tuple[str, str, str, str], ...]"
+   },
+   "impl": "robot_components.servo:ServoComponent",
+   "ports": {
+    "activity": {
+     "dir": "out",
+     "monitor": false,
+     "type": "std/ActivityStatus"
+    },
+    "control": {
+     "dir": "in",
+     "monitor": false,
+     "type": "python:builtins.bool"
+    },
+    "current_config": {
+     "dir": "out",
+     "monitor": false,
+     "type": "control/ServoConfig"
+    },
+    "current_state": {
+     "dir": "out",
+     "monitor": false,
+     "type": "control/ServoState"
+    },
+    "diagnostics": {
+     "dir": "out",
+     "monitor": true,
+     "type": "std/DiagnosticRecord"
+    },
+    "lifecycle": {
+     "dir": "out",
+     "monitor": false,
+     "type": "python:builtins.str"
+    },
+    "log": {
+     "dir": "out",
+     "monitor": true,
+     "type": "std/LogRecord"
+    },
+    "metrics": {
+     "dir": "out",
+     "monitor": true,
+     "type": "std/Metrics"
+    },
+    "mode": {
+     "dir": "out",
+     "monitor": false,
+     "type": "python:builtins.str"
+    },
+    "request": {
+     "dir": "in",
+     "monitor": false,
+     "type": "interaction/CommandRequest"
+    },
+    "response": {
+     "dir": "out",
+     "monitor": false,
+     "type": "interaction/UserResponse"
+    },
+    "set_config": {
+     "dir": "in",
+     "monitor": false,
+     "type": "control/ServoConfig"
+    },
+    "set_state": {
+     "dir": "in",
+     "monitor": false,
+     "type": "control/ServoCommand"
+    }
+   }
+  },
+  "ServoView": {
+   "config": {},
+   "impl": "robot_components.servo_bus:ServoView",
+   "ports": {
+    "current_config": {
+     "dir": "out",
+     "monitor": false,
+     "type": "control/ServoConfig"
+    },
+    "current_state": {
+     "dir": "out",
+     "monitor": false,
+     "type": "control/ServoState"
+    },
+    "diagnostics": {
+     "dir": "out",
+     "monitor": true,
+     "type": "std/DiagnosticRecord"
+    },
+    "set_config": {
+     "dir": "in",
+     "monitor": false,
+     "type": "control/ServoConfig"
+    }
+   }
+  },
+  "SwitchComponent": {
+   "config": {
+    "dx": "SwitchDiagnostics",
+    "dx_period_s": "float",
+    "utilities": "tuple[tuple[str, str, str, str], ...]"
+   },
+   "impl": "robot_components.switch:SwitchComponent",
+   "ports": {
+    "activity": {
+     "dir": "out",
+     "monitor": false,
+     "type": "std/ActivityStatus"
+    },
+    "control": {
+     "dir": "in",
+     "monitor": false,
+     "type": "python:builtins.bool"
+    },
+    "current_config": {
+     "dir": "out",
+     "monitor": false,
+     "type": "control/SwitchConfig"
+    },
+    "current_state": {
+     "dir": "out",
+     "monitor": false,
+     "type": "control/SwitchState"
+    },
+    "diagnostics": {
+     "dir": "out",
+     "monitor": true,
+     "type": "std/DiagnosticRecord"
+    },
+    "lifecycle": {
+     "dir": "out",
+     "monitor": false,
+     "type": "python:builtins.str"
+    },
+    "log": {
+     "dir": "out",
+     "monitor": true,
+     "type": "std/LogRecord"
+    },
+    "metrics": {
+     "dir": "out",
+     "monitor": true,
+     "type": "std/Metrics"
+    },
+    "mode": {
+     "dir": "out",
+     "monitor": false,
+     "type": "python:builtins.str"
+    },
+    "request": {
+     "dir": "in",
+     "monitor": false,
+     "type": "interaction/CommandRequest"
+    },
+    "response": {
+     "dir": "out",
+     "monitor": false,
+     "type": "interaction/UserResponse"
+    },
+    "set_config": {
+     "dir": "in",
+     "monitor": false,
+     "type": "control/SwitchConfig"
+    },
+    "set_state": {
+     "dir": "in",
+     "monitor": false,
+     "type": "control/SwitchCommand"
+    }
+   }
+  }
+ },
+ "contract_hash": "sha256:4ebaf72a75de095e5a690ac9ca52c48782109c613d2c5225c24c5df8c8b34bb7",
+ "schema": "robot-components-contract/1"
+}
