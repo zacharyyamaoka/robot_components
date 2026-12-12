@@ -3,12 +3,12 @@
 
     from robot_components import SwitchComponent
     from robot_drivers import IdealSwitch
-    from robot_msgs.control import SwitchCommand, SwitchSettings
+    from robot_msgs.control import SwitchCommand, SwitchConfig
 
     lamps = SwitchComponent(driver=IdealSwitch("lamps", "light"))   # or driver_iot_relay's LightPart: the same class
     out = lamps.update(set_state=SwitchCommand(name=("lamps",), on=True))
     out.current_state.on, out.diagnostics.level                       # SwitchState: on, as the device reads it back
-    lamps.update(set_config=SwitchSettings(watchdog_timeout=10.0)).current_config
+    lamps.update(set_config=SwitchConfig(watchdog_timeout=10.0)).current_config
 
 A switch is an actuator, so it has the servo's `set_state`. Its last accepted command is re-sent every step, also after
 its writer stops (`set_state` reads None): like_keras' retract rule for a non-servo actuator, kept here
@@ -16,9 +16,9 @@ its writer stops (`set_state` reads None): like_keras' retract rule for a non-se
 so the lamps stay on while the deployment runs and go dark when it dies. A refusal (the relay reading back other than asked, a closed part) is held in
 `state.refusal` and logged, never raised.
 
-WHY `set_config` / `current_config` typed SwitchSettings (unlike the conveyor's untyped ones): robot_msgs carries a
+WHY `set_config` / `current_config` typed SwitchConfig (unlike the conveyor's untyped ones): robot_msgs carries a
 switch's settings (0.35), and this package's runtime depends on robot_msgs (docs/peps/0002), as ServoComponent types
-ServoSettings.
+ServoConfig.
 
 WHY this class and not `robot_components.hardware.part_component(LightPart(...))` (what robot_drivers' D3 used for
 `switch/light` until now): the generated wrapper passes the part's own ports on (read / command / configure); this one
@@ -53,9 +53,9 @@ class SwitchComponent(PartComponent):
         commanded: Any = None  # the last SwitchCommand the driver accepted, re-sent while no new one arrives
 
     set_state = In("control/SwitchCommand", optional=True)
-    set_config = In("control/SwitchSettings", optional=True, fresh=True)
+    set_config = In("control/SwitchConfig", optional=True, fresh=True)
     current_state = Out("control/SwitchState")
-    current_config = Out("control/SwitchSettings")
+    current_config = Out("control/SwitchConfig")
 
     def act(self, inputs: dict[str, Any]) -> None:
         command = inputs.get("set_state")

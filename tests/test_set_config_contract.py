@@ -251,7 +251,8 @@ def test_current_config_carries_the_drivers_tiers_and_get_config_answers_them():
     component, _ = camera()
     out = started(component)
     assert json.loads(out.current_config.header.meta["apply"]) == TIERS
-    out = component.update(request=CommandRequest(request_id="r1", verb="get_config"))
+    out = component.update(request=CommandRequest(header=Header(stamp=0.0), request_id="r1", source="test", text="get_config",
+                                                         verb="get_config"))
     assert json.loads(out.response.header.meta["apply"]) == TIERS
 
 

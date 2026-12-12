@@ -16,16 +16,30 @@ and "all the components in the system wether hardware or software kinda look the
 
 The standard ports, the same names on every robot component (only their message types differ):
 
-    in   set_config       settings to apply (applied once)
+    in   set_config       config to apply (applied once): its None fields mean "leave as is"; header.meta may say
+                          {"atomic": "false"} (field by field), {"dry_run": "true"} (validate only), {"request_id": ...}
     in   request          a get (get_state, get_config, get_status, get_diagnostics) or a utility    CommandRequest
     in   control          enable (True, the default) / disable: disabled, it never commands its driver   bool
     out  current_state    what it is now, every step (a part's reading, a planner's plan)
-    out  current_config   its settings as they read back: first step, after a set_config, a utility or a get_config
+    out  current_config   its config as it reads back (what is in effect): first step, after a set_config, a utility or a
+                          get_config; header.meta["apply"] = each field's tier (live / restart / fixed), ["generation"]
     out  diagnostics      its health, computed by the component itself (dx), ~1 Hz                  DiagnosticRecord
     out  status           its readiness, robot_msgs std.MODES: when it changes, or on get_status    str
-    out  response         the answer to `request` ("done" or "refused")                             UserResponse
+    out  response         the answer to `request` or to a set_config ("done" or "refused"; a set_config's per-field
+                          outcomes and generation in header.meta)                                    UserResponse
     out  log              every line `self.log` takes                                                LogRecord
     out  metrics          the runtime's numbers (steps, step times, input ages), about once a second  Metrics
+
+The set_config contract (2026-12-11, docs/peps/0006). Zach: "all configuration settings ... you should basically be able
+to set at any time"; "it shouldn't affect the other components at all ... very decentralized"; "give the option that we
+can set one or many configurations ... whether it's like atomic ... of course we want feedback"; "the component should
+probably say which ... configurations ... can be tuned live versus require the component to stop ... show that as ...
+metadata". So: a set_config names one field or many (None = leave as is); it applies atomically unless its
+header.meta says {"atomic": "false"}; {"dry_run": "true"} only validates; `response` answers it field by field in request
+order (applied / restarted / unchanged / refused + reason; a dry run: would_apply / would_restart) with the generation
+(a count of applied changes); `current_config` then publishes what is in effect, with each field's tier
+(`live`: applied while running; `restart`: the component restarts only its own driver or stream; `fixed`: rebuild it). A
+refusal never raises.
 
 `diagnostics`, `log` and `metrics` are monitor streams (`lk.Out(..., monitor=True)`): `lk top` and the attach socket's
 monitor channel read them.
@@ -83,6 +97,17 @@ if TYPE_CHECKING:
 
 Finding = tuple[str, str, str]  # (level, code, message): a software step's own verdict; None is healthy
 
+TIERS = ("live", "restart", "fixed")
+"""How a config field takes a change: while running; by restarting only this component's own driver or stream (nothing
+else pauses); or not at all (rebuild / redeploy the component)."""
+
+CONTROL_META = ("atomic", "dry_run", "request_id", "apply", "generation")
+"""set_config header.meta keys that steer the set itself and never reach the driver (`apply` and `generation` are what a
+read back carries, so a published current_config sent back as a set_config is a plain set)."""
+
+OUTCOMES = ("applied", "restarted", "unchanged", "refused", "would_apply", "would_restart")
+"""A set_config field's outcome in `response.header.meta["outcomes"]` ([[field, outcome, reason], ...])."""
+
 WRITE_DRY_RUN = (1.0,)  # CommandRequest.args of a dry run (robot_components.hardware's convention, kept so both answer alike)
 
 GETS = {"get_state": "current_state", "get_config": "current_config", "get_status": "status",
@@ -123,7 +148,8 @@ class RobotComponent(Component):
         """What the component holds between steps (carried across a live replace, like_keras CONTRACT §15 A56)."""
 
         current_state: Any = None  # the last state it published
-        current_config: Any = None  # the last settings read back
+        current_config: Any = None  # the last config read back (what is in effect)
+        config_generation: int = 0  # how many set_configs changed something (applied or restarted)
         diagnostics: Any = None  # the last DiagnosticRecord computed
         status: str = ""  # the last status
         refusal: str = ""  # this step's refused set_config or set_state, "" when none
@@ -159,12 +185,38 @@ class RobotComponent(Component):
         raise NotImplementedError(f"{type(self).__name__}.step")
 
     def read_config(self) -> Any:
-        """Its settings now. A software component's are its Config."""
+        """Its config now. A software component's is its Config."""
         return self.config
 
     def apply_config(self, changes: Any) -> Any:
-        """Apply `changes`, return the settings as they read back; raise ValueError/TypeError to refuse."""
+        """Apply `changes` (only the fields to change are set; the rest None), return the config as it reads back; raise
+        ValueError/TypeError to refuse, and then nothing may have changed (the atomic promise)."""
         raise ValueError(f"{type(self).__name__} takes no live set_config; rebuild it with its Config")
+
+    def config_tiers(self, config: Any) -> dict[str, str]:
+        """{field: "live" | "restart" | "fixed"} for the fields of `config` (its read back). Declared by the config itself
+        when its header.meta carries "apply" (a driver's own declaration), else `default_tier` per field."""
+        declared = _declared_tiers(config)
+        if declared is not None:
+            return declared
+        return {name: self.default_tier(name) for name, value in _fields(config) if self._tiered(name, value)}
+
+    def default_tier(self, name: str) -> str:
+        """A field's tier when nothing declares it: "live" when this class applies config itself (overrides
+        apply_config), else "fixed" (RobotComponent's apply_config refuses every live change)."""
+        return "live" if type(self).apply_config is not RobotComponent.apply_config else "fixed"
+
+    def _tiered(self, name: str, value: Any) -> bool:
+        """Whether a field gets a tier: every field of a software component's config (None may be a real value there)."""
+        return True
+
+    def field_problem(self, name: str, value: Any, current: Any, tier: str | None) -> str:
+        """Why a set_config may not change `name` to `value` (`current` the value in effect), "" when it may: the
+        component-side check a dry run gives and every set runs before it reaches the driver."""
+        if tier == "fixed":
+            return (f"{name} is fixed: {type(self).__name__} takes no live set_config for it; rebuild or redeploy it "
+                    "with its Config")
+        return ""
 
     def read_status(self) -> str:
         """robot_msgs std.MODES."""
@@ -267,7 +319,12 @@ class RobotComponent(Component):
         request = inputs.get("request")
         response = self._answer(request, publish) if request is not None else None
         ran_utility = response is not None and "get" not in response.header.meta
-        config = self._config_after(inputs.get("set_config"), due=ran_utility or "current_config" in publish)
+        config, answered = self._config_after(inputs.get("set_config"), due=ran_utility or "current_config" in publish)
+        if answered is not None:
+            if response is None:
+                response = answered
+            else:  # WHY send now: a request and a set_config in one step each get their answer, never one dropped
+                self.send("response", answered)
         values, finding, error = self.step(inputs, publish, changed=ran_utility or config is not None)
         self.state.finding = finding
         if values.get("current_state") is not None:
@@ -283,7 +340,8 @@ class RobotComponent(Component):
 
     # ------------------------------------------------------------------------------------------ shared pieces
 
-    def _call(self, what: str, call: Any, *args: Any, refusal: bool = True) -> tuple[Any, BaseException | None]:
+    def _call(self, what: str, call: Any, *args: Any, refusal: bool = True,
+              log_level: str = "error") -> tuple[Any, BaseException | None]:
         """One call that may refuse. A refusal or fault is held in `state.refusal` (set_config, set_state) and logged
         once, never raised: the group keeps serving its other ports, and the diagnostics say what state it is in."""
         try:
@@ -294,7 +352,9 @@ class RobotComponent(Component):
                 self.state.refusal = said
             if said != self.__dict__.get("_lk_said"):
                 self.__dict__["_lk_said"] = said
-                self.log.error(said)
+                # WHY a refused set_config logs a warning (2026-12-11): it is answered on `response` field by field; a
+                # bad request is the sender's mistake, not a fault of this component (an error would turn its dx red)
+                getattr(self.log, log_level)(said)
             return None, error
 
     def _answer(self, request: CommandRequest, publish: set[str]) -> UserResponse:
@@ -306,7 +366,13 @@ class RobotComponent(Component):
         header = {"stamp": self.now(), "frame_id": self.diagnostic_path()}
         if verb in GETS:
             publish.add(GETS[verb])
-            return UserResponse(header=Header(**header, meta={"get": GETS[verb]}), request_id=request.request_id,
+            meta = {"get": GETS[verb]}
+            if verb == "get_config":  # WHY here too: a caller asks "what may I change live?" and reads one answer
+                config = self.state.current_config
+                if config is None:
+                    config, _ = self._call("read_config", self.read_config, refusal=False)
+                meta.update(apply=json.dumps(self.config_tiers(config)), generation=str(self.state.config_generation))
+            return UserResponse(header=Header(**header, meta=meta), request_id=request.request_id,
                                 status="done", text=f"{GETS[verb]} is published this step")
         if not self.state.control_enabled:  # WHY dry runs too: one rule a person can hold, "disabled runs nothing"
             return UserResponse(header=Header(**header, meta={"utility": verb}), request_id=request.request_id,
@@ -322,24 +388,135 @@ class RobotComponent(Component):
         return UserResponse(header=Header(**header, meta=meta), request_id=request.request_id, status="done",
                             text=result.message)
 
-    def _config_after(self, set_config: Any, *, due: bool) -> Any:
-        """Apply a set_config; return the settings to publish (they may have changed), else None."""
-        due = due or self.state.current_config is None
-        if set_config is not None and not self.state.control_enabled:
-            self._refuse("set_config")
-            set_config, due = None, True  # publish what reads back now, as for any refused set_config
+    def _config_after(self, set_config: Any, *, due: bool) -> tuple[Any, Any]:
+        """Apply a set_config; return (the config to publish, stamped with its tiers and generation, or None; the
+        set_config's UserResponse, or None)."""
         if set_config is not None:
-            back, error = self._call("set_config", self.apply_config, set_config)
+            config, answer = self._set_config(set_config)
+            return self._stamped(config), answer
+        if not (due or self.state.current_config is None):
+            return None, None
+        config, _ = self._call("read_config", self.read_config, refusal=False)
+        if config is not None:
+            self.state.current_config = config
+        return self._stamped(config), None
+
+    def _set_config(self, message: Any) -> tuple[Any, Any]:
+        """One set_config, start to finish: check each field, apply (atomically, field by field, or not at all for a dry
+        run), read back what is in effect, answer per field. Never raises."""
+        if not dataclasses.is_dataclass(message) or isinstance(message, type):
+            # WHY straight to the hook: there are no fields to answer for; the driver says what is wrong (a TypeError
+            # for a value that is not its config, robot_drivers' conformance), held and logged as every refusal is
+            back, error = self._call("set_config", self.apply_config, message, log_level="warning")
             if error is None and back is not None:
+                self.state.config_generation += 1
                 self.state.current_config = back
-                return back
-            due = True  # a refused set_config: publish what reads back now
-        if not due:
-            return None
-        settings, _ = self._call("read_config", self.read_config, refusal=False)
-        if settings is not None:
-            self.state.current_config = settings
-        return settings
+            else:
+                back, _ = self._call("read_config", self.read_config, refusal=False)
+                self.state.current_config = back if back is not None else self.state.current_config
+            reason = "" if error is None else f"{type(error).__name__}: {error}"
+            rows = [["(value)", "refused" if error else "applied", reason]]
+            return self.state.current_config, self._config_answer({}, rows, atomic=True, dry_run=False)
+        meta = dict(getattr(getattr(message, "header", None), "meta", None) or {})
+        atomic = meta.get("atomic", "true").strip().lower() not in ("false", "0", "no")
+        dry_run = meta.get("dry_run", "false").strip().lower() in ("true", "1", "yes")
+        before = self.state.current_config
+        if before is None:
+            before, _ = self._call("read_config", self.read_config, refusal=False)
+        tiers = self.config_tiers(before)
+        asked = [(name, value) for name, value in _fields(message) if value is not None]
+        outcome: dict[str, tuple[str, str]] = {}
+        pending: list[tuple[str, Any]] = []
+        if not self.state.control_enabled:
+            self._refuse("set_config")
+            outcome = {name: ("refused", "control is disabled") for name, _ in asked}
+        else:
+            for name, value in asked:
+                current = getattr(before, name, None)
+                problem = self.field_problem(name, value, current, tiers.get(name))
+                if problem:
+                    outcome[name] = ("refused", problem)
+                elif current is not None and _same(current, value):
+                    outcome[name] = ("unchanged", "")
+                else:
+                    pending.append((name, value))
+        if not asked and self.state.control_enabled:
+            # WHY refused (robot_drivers' conformance: "configure() of an empty change must refuse"): it names nothing
+            self.state.refusal = "set_config refused: it names nothing to change (every field is None)"
+            self.log.warning(self.state.refusal)
+        refused = [name for name, (kind, _) in outcome.items() if kind == "refused"]
+        back = None
+        if pending and dry_run:
+            # WHY each field on its own: a dry run asks "which of these may I set?", so every field gets its own verdict
+            # (an atomic set of them would then be refused as a whole if any says refused; the text says which)
+            for name, _ in pending:
+                outcome[name] = ("would_restart" if tiers.get(name) == "restart" else "would_apply", "")
+        elif pending and refused and atomic:
+            # WHY nothing is sent: atomic means all or none, and a field is already refused
+            for name, _ in pending:
+                outcome[name] = ("refused", f"not applied: the set is atomic and {', '.join(refused)} was refused")
+        elif pending:
+            passthrough = {key: value for key, value in meta.items() if key not in CONTROL_META}
+            groups = [pending] if atomic else [[item] for item in pending]
+            for group in groups:
+                change = _message_like(message, dict(group), passthrough)
+                result, error = (None, None)
+                if change is None:
+                    error = TypeError(f"cannot build a {type(message).__name__} with only {[n for n, _ in group]} set")
+                else:
+                    result, error = self._call("set_config", self.apply_config, change, log_level="warning")
+                if error is None:
+                    back = result if result is not None else back
+                    for name, _ in group:
+                        outcome[name] = ("restarted" if tiers.get(name) == "restart" else "applied", "")
+                    continue
+                reason = error.args[0] if error.args and isinstance(error.args[0], str) else str(error)
+                named = [name for name, _ in group if name in reason] or [name for name, _ in group]
+                for name, _ in group:
+                    outcome[name] = (("refused", reason) if name in named else
+                                     ("refused", f"not applied: the set is atomic and {', '.join(named)} was refused"))
+        if any(kind in ("applied", "restarted") for kind, _ in outcome.values()):
+            self.state.config_generation += 1
+        if back is None or not atomic or any(kind == "refused" for kind, _ in outcome.values()):
+            back, _ = self._call("read_config", self.read_config, refusal=False)  # what is in effect now
+        if back is not None:
+            self.state.current_config = back
+        rows = [[name, *outcome[name]] for name, _ in asked]
+        failed = [f"{name}: {reason}" for name, kind, reason in rows if kind == "refused"]
+        if failed and not self.state.refusal:  # held for the step, as every refusal is (docs/peps/0003)
+            self.state.refusal = "set_config refused: " + "; ".join(failed)
+        return self.state.current_config, self._config_answer(meta, rows, atomic=atomic, dry_run=dry_run)
+
+    def _config_answer(self, meta: dict[str, str], rows: list[list[str]], *, atomic: bool, dry_run: bool) -> Any:
+        """The set_config's UserResponse: "refused" when no field was applied, kept or would be; else "done"."""
+        from robot_msgs.interaction import UserResponse
+        from robot_msgs.std import Header
+
+        self.__dict__["_rc_sets"] = self.__dict__.get("_rc_sets", 0) + 1
+        request_id = meta.get("request_id") or f"set_config/{self.__dict__['_rc_sets']}"
+        good = [row for row in rows if row[1] != "refused"]
+        status = "refused" if rows and not good else "done"
+        text = "; ".join(f"{name} {kind}" + (f": {reason}" if reason else "") for name, kind, reason in rows)
+        if dry_run:
+            text = f"dry run, nothing applied: {text}"
+        config = self.state.current_config
+        header = Header(stamp=self.now(), frame_id=self.diagnostic_path(),
+                        meta={"set_config": "true", "outcomes": json.dumps(rows), "atomic": json.dumps(atomic),
+                              "dry_run": json.dumps(dry_run), "generation": str(self.state.config_generation),
+                              "apply": json.dumps(self.config_tiers(config))})
+        return UserResponse(header=header, request_id=request_id, status=status, text=text or "nothing to set")
+
+    def _stamped(self, config: Any) -> Any:
+        """`config` with its tiers and the generation in header.meta (a config without a header goes as it is)."""
+        header = getattr(config, "header", None)
+        if header is None or not dataclasses.is_dataclass(config) or not hasattr(header, "meta"):
+            return config
+        meta = {**dict(header.meta), "apply": json.dumps(self.config_tiers(config)),
+                "generation": str(self.state.config_generation)}
+        try:
+            return dataclasses.replace(config, header=dataclasses.replace(header, meta=meta))
+        except (TypeError, ValueError):
+            return config
 
     def _refuse(self, what: str) -> None:
         """A command that arrived while control is disabled: held in `state.refusal`, logged once, not applied."""
@@ -392,5 +569,51 @@ class RobotComponent(Component):
         return self._rolled(record)
 
 
-__all__ = ["ACTUATOR_INPUTS", "GETS", "SEVERITY", "STANDARD_INPUTS", "STANDARD_OUTPUTS", "Finding", "RobotComponent",
+def _fields(config: Any) -> list[tuple[str, Any]]:
+    """(name, value) of a config dataclass's fields in declaration order (the request order), its header left out."""
+    if config is None or not dataclasses.is_dataclass(config):
+        return []
+    return [(f.name, getattr(config, f.name)) for f in dataclasses.fields(config) if f.name != "header"]
+
+
+def _declared_tiers(config: Any) -> dict[str, str] | None:
+    """The tiers a config declares itself (header.meta["apply"], JSON {field: tier}), or None."""
+    text = (getattr(getattr(config, "header", None), "meta", None) or {}).get("apply")
+    if not text:
+        return None
+    try:
+        declared = json.loads(text)
+    except ValueError:
+        return None
+    if not isinstance(declared, dict):
+        return None
+    return {str(name): str(tier) for name, tier in declared.items() if tier in TIERS}
+
+
+def _same(a: Any, b: Any) -> bool:
+    """A value already in effect: equal, numbers to 1e-9 relative (a read back through a unit conversion), bools exact."""
+    if isinstance(a, bool) or isinstance(b, bool):
+        return a is b
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        return abs(float(a) - float(b)) <= 1e-9 * max(1.0, abs(float(a)), abs(float(b)))
+    try:
+        return bool(a == b)
+    except (TypeError, ValueError):
+        return False
+
+
+def _message_like(message: Any, values: dict[str, Any], meta: dict[str, str]) -> Any:
+    """A message of `message`'s type with only `values` set (the rest left at their defaults, None = leave as is) and
+    the vendor meta passed through; None when the type cannot be built that way."""
+    kwargs = dict(values)
+    header = getattr(message, "header", None)
+    if header is not None and hasattr(header, "meta"):
+        kwargs["header"] = dataclasses.replace(header, meta=meta)
+    try:
+        return type(message)(**kwargs)
+    except (TypeError, ValueError):
+        return None
+
+
+__all__ = ["ACTUATOR_INPUTS", "CONTROL_META", "GETS", "OUTCOMES", "TIERS", "SEVERITY", "STANDARD_INPUTS", "STANDARD_OUTPUTS", "Finding", "RobotComponent",
            "log_message", "runtime_condition"]

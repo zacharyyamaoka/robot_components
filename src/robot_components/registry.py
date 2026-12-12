@@ -17,7 +17,7 @@ How a driver's part type is found (the rule robot_drivers' `contract_of` used, p
   answer the same ones (read, command, settings, ...), and an encoder, a computer and a CAN bus the same read-only set.
   What tells them apart is the settings type a driver returns, and a camera's (or switch's) `kind`. The class's own
   Protocol is still the gate: PartComponent refuses a driver that lacks one of its calls, as before.
-- **Typed rows by robot_msgs settings type + kind** (`TYPED`): servo, the three cameras, the light switch and the CAN
+- **Typed rows by robot_msgs config type + kind** (`TYPED`): servo, the three cameras, the light switch and the CAN
   bus need nothing beyond robot_msgs to be recognised.
 - **Otherwise the outside's own Contract, declared beside its settings type**: a settings dataclass that is not a
   robot_msgs message (robot_drivers' ConveyorSettings, GripperSettings, ...) lives in the module that declares its
@@ -32,8 +32,8 @@ from __future__ import annotations
 import sys
 from typing import Any
 
-from robot_msgs.control import CanBusSettings, ServoSettings, SwitchSettings
-from robot_msgs.sensor import CameraSettings
+from robot_msgs.control import CanBusConfig, ServoConfig, SwitchConfig
+from robot_msgs.sensor import CameraConfig
 
 # WHY keys and class names, not the classes (as robot_drivers held it): io-monitor and the drivers read this table by
 # key, and a class name is what a deployment sheet records.
@@ -45,36 +45,42 @@ COMPONENT_CLASS: dict[str, str] = {
 robot_components.hardware's generated wrapper."""
 
 TYPED: dict[tuple[type, str], str] = {
-    (ServoSettings, ""): "servo",
-    (CameraSettings, "rgb"): "camera/rgb",
-    (CameraSettings, "rgbd"): "camera/rgbd",
-    (CameraSettings, "hyperspectral"): "camera/hyperspectral",
-    (SwitchSettings, "light"): "switch/light",
-    (CanBusSettings, ""): "can_bus",
+    (ServoConfig, ""): "servo",
+    (CameraConfig, "rgb"): "camera/rgb",
+    (CameraConfig, "rgbd"): "camera/rgbd",
+    (CameraConfig, "hyperspectral"): "camera/hyperspectral",
+    (SwitchConfig, "light"): "switch/light",
+    (CanBusConfig, ""): "can_bus",
 }
-"""(robot_msgs settings type, kind) -> contract key: the part types recognised from robot_msgs alone. A row's kind ""
+"""(robot_msgs config type, kind) -> contract key: the part types recognised from robot_msgs alone. A row's kind ""
 matches any kind, as a kind-less Contract does."""
 
 
 REGISTERED: dict[str, type] = {}
 """Component classes added from outside this package (`register`), by part type key."""
 REGISTERED_TYPED: dict[tuple[type, str], str] = {}
-"""(settings type, kind) -> key for the registered part types: how `component(driver)` recognises their drivers."""
+"""(config type, kind) -> key for the registered part types: how `component(driver)` recognises their drivers."""
 
 
-def register(key: str, cls: type, *, settings_type: type | None = None, kind: str = "") -> type:
-    """Add `cls` (a RobotComponent subclass taking `driver=`) as the component of part type `key`. With `settings_type`
-    (and `kind`), `component(driver)` recognises a driver of that type by its settings, as the stock types are; without
-    it, pass `contract=` (anything with `.key`). Returns `cls`, so it also works as a class decorator's body.
+def register(key: str, cls: type, *, config_type: type | None = None, kind: str = "",
+             settings_type: type | None = None) -> type:
+    """Add `cls` (a RobotComponent subclass taking `driver=`) as the component of part type `key`. With `config_type`
+    (and `kind`), `component(driver)` recognises a driver of that type by the config its `settings()` returns, as the
+    stock types are; without it, pass `contract=` (anything with `.key`). Returns `cls`, so it also works as a class
+    decorator's body. `settings_type=` is the deprecated spelling of `config_type=` (robot_msgs 0.37: Settings is Config;
+    kept until every caller is swept).
 
     WHY a registry you add to rather than a table you edit (Zach, 2026-12-11: "if you want to extend it, you should
     just ... import the base component and then you can implement it yourself"): a new part type lives in its own repo
     beside its driver; this package is not edited for it. A built-in key is refused: the stock table stays the stock."""
     if key in COMPONENT_CLASS:
         raise ValueError(f"{key!r} is a stock part type ({COMPONENT_CLASS[key]}); register a new key")
+    if config_type is not None and settings_type is not None and config_type is not settings_type:
+        raise TypeError("register(): pass config_type= only (settings_type= is its deprecated spelling)")
+    config_type = config_type if config_type is not None else settings_type
     REGISTERED[key] = cls
-    if settings_type is not None:
-        REGISTERED_TYPED[(settings_type, kind)] = key
+    if config_type is not None:
+        REGISTERED_TYPED[(config_type, kind)] = key
     return cls
 
 

@@ -15,7 +15,7 @@
                                         diagnostics.py's own)
     transition                          the cell's status state machine, a pure function (status.py)
     component(driver)                   any driver inside its part type's component (registry.py; COMPONENT_CLASS)
-    register(key, cls, settings_type=)  add your own part type's component (docs/how-to/write-your-own-component.md)
+    register(key, cls, config_type=)    add your own part type's component (docs/how-to/write-your-own-component.md)
 
 Zach, 2026-12-10: "RobotComponent actually 100% needs to [live] in our domain because we get the robot_msgs and like
 keras should not depend on robot_msgs!!!"; "you can have like robot_components where we wrap the driver with like

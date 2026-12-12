@@ -149,21 +149,21 @@ def test_each_part_type_is_a_part_component_with_typed_robot_msgs_ports():
     assert issubclass(pt.RgbdCameraComponent, pt.CameraComponent)
     assert ports_of(pt.ServoComponent) == {
         "set_state": (False, "control/ServoCommand"),
-        "set_config": (False, "control/ServoSettings"),
+        "set_config": (False, "control/ServoConfig"),
         "request": (False, "interaction/CommandRequest"),
         "control": (False, "python:builtins.bool"),
         "current_state": (True, "control/ServoState"),
-        "current_config": (True, "control/ServoSettings"),
+        "current_config": (True, "control/ServoConfig"),
         "diagnostics": (True, "std/DiagnosticRecord"),
         "status": (True, "python:builtins.str"),
         "response": (True, "interaction/UserResponse"),
     }
     camera = {
-        "set_config": (False, "sensor/CameraSettings"),
+        "set_config": (False, "sensor/CameraConfig"),
         "request": (False, "interaction/CommandRequest"),
         "control": (False, "python:builtins.bool"),
         "current_state": (True, "sensor/Image"),
-        "current_config": (True, "sensor/CameraSettings"),
+        "current_config": (True, "sensor/CameraConfig"),
         "diagnostics": (True, "std/DiagnosticRecord"),
         "status": (True, "python:builtins.str"),
         "response": (True, "interaction/UserResponse"),

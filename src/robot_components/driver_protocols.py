@@ -28,9 +28,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:  # annotations only: the protocols are checked by their call names
-    from robot_msgs.control import (CanBusSettings, CanBusStatus, ServoCommand, ServoSettings, ServoState, SwitchCommand,
-                                    SwitchSettings, SwitchState)
-    from robot_msgs.sensor import CameraInfo, CameraSettings, Image, JointState, RgbdFrame
+    from robot_msgs.control import (CanBusConfig, CanBusStatus, ServoCommand, ServoConfig, ServoState, SwitchCommand,
+                                    SwitchConfig, SwitchState)
+    from robot_msgs.sensor import CameraInfo, CameraConfig, Image, JointState, RgbdFrame
 
 
 @runtime_checkable
@@ -66,9 +66,9 @@ class ServoDriver(PartDriver, Protocol):
 
     def command(self, command: ServoCommand) -> None: ...
 
-    def settings(self) -> ServoSettings: ...
+    def settings(self) -> ServoConfig: ...
 
-    def configure(self, changes: ServoSettings) -> ServoSettings: ...
+    def configure(self, changes: ServoConfig) -> ServoConfig: ...
 
 
 @runtime_checkable
@@ -83,9 +83,9 @@ class CameraDriver(PartDriver, Protocol):
 
     def camera_info(self) -> CameraInfo: ...
 
-    def settings(self) -> CameraSettings: ...
+    def settings(self) -> CameraConfig: ...
 
-    def configure(self, changes: CameraSettings) -> CameraSettings: ...
+    def configure(self, changes: CameraConfig) -> CameraConfig: ...
 
 
 @runtime_checkable
@@ -106,7 +106,7 @@ class ConveyorDriver(PartDriver, Protocol):
 class SwitchDriver(PartDriver, Protocol):
     """A switch's driver (robot_drivers' switch outside, SWITCH_LIGHT; its PEP 0003): `kind` ("light"; vacuum and
     air_valve later on the same relay boards), `read()` -> SwitchState naming `(name,)` (on, as the device reads it back),
-    `command(SwitchCommand)` on or off. Its settings are robot_msgs' SwitchSettings (watchdog_timeout s, 0 = latched)."""
+    `command(SwitchCommand)` on or off. Its settings are robot_msgs' SwitchConfig (watchdog_timeout s, 0 = latched)."""
 
     kind: str
 
@@ -114,22 +114,22 @@ class SwitchDriver(PartDriver, Protocol):
 
     def command(self, command: SwitchCommand) -> None: ...
 
-    def settings(self) -> SwitchSettings: ...
+    def settings(self) -> SwitchConfig: ...
 
-    def configure(self, changes: SwitchSettings) -> SwitchSettings: ...
+    def configure(self, changes: SwitchConfig) -> SwitchConfig: ...
 
 
 @runtime_checkable
 class CanBusDriver(PartDriver, Protocol):
     """A CAN / CAN-FD adapter's driver (robot_drivers' can_bus outside, CAN_BUS; driver_moteus' FdcanusbPart):
     `read()` -> CanBusStatus (bus state, frame / error counts, bitrates, the adapter's address), settings robot_msgs'
-    CanBusSettings (bitrates, FD, termination). Sensor-like: no `command()`; the frames are the servos' business."""
+    CanBusConfig (bitrates, FD, termination). Sensor-like: no `command()`; the frames are the servos' business."""
 
     def read(self) -> CanBusStatus: ...
 
-    def settings(self) -> CanBusSettings: ...
+    def settings(self) -> CanBusConfig: ...
 
-    def configure(self, changes: CanBusSettings) -> CanBusSettings: ...
+    def configure(self, changes: CanBusConfig) -> CanBusConfig: ...
 
 
 PART_DRIVER_CALLS = ("status", "settings", "configure", "utilities", "run")

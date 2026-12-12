@@ -10,6 +10,8 @@
 What a part adds to RobotComponent (robot.py), and nothing else: the driver (`driver=`), checked at activate against
 its `typing.Protocol` (`robot_components.driver_protocols`), and RobotComponent's hooks bound to that Protocol's calls
 (read_config -> settings, apply_config -> configure, read_status -> status, run_utility -> run, the step -> read).
+WHY the driver calls keep the names `settings()` / `configure()` while everything else says config (robot_msgs 0.37):
+every driver repo implements them; renaming the Protocol is its own sweep (docs/peps/0006, follow-up).
 An actuator's subclass adds `set_state`. Its diagnostics are its Config's `dx` spec (robot_diagnostics' pure data, e.g.
 ServoDiagnostics): every read is folded into `state.dx_state` by `observe`, and on the dx tick `diagnose` judges it
 and the rollup is published (robot_diagnostics PEP 0002's standard wiring).
@@ -71,6 +73,26 @@ class PartComponent(RobotComponent):
 
     def read_status(self) -> str:
         return self.driver.status()
+
+    # WHY these restart by default (docs/peps/0006): a stream's rate or whether it runs at all is chosen when the stream
+    # starts on every camera SDK we use (librealsense rs.config, V4L2 S_FMT, GenICam AcquisitionStart), so changing one
+    # restarts that driver's stream; every other field a driver takes in `configure` is applied while it runs.
+    RESTART_FIELDS = frozenset({"frame_rate", "color_enabled", "depth_enabled"})
+
+    def default_tier(self, name: str) -> str:
+        """A part's field tier when its driver declares none (its config's header.meta["apply"]): restart for the stream
+        fields (`RESTART_FIELDS`), else live."""
+        return "restart" if name in self.RESTART_FIELDS else "live"
+
+    def _tiered(self, name: str, value: Any) -> bool:
+        """A part's tiers name the fields its driver supports: those that read back as a value (None = unsupported)."""
+        return value is not None
+
+    def field_problem(self, name: str, value: Any, current: Any, tier: str | None) -> str:
+        """RobotComponent's check, plus: a field the driver reads back as None is one it does not support."""
+        if current is None and tier is None:
+            return f"{self.diagnostic_path()} does not support {name} (it reads back as None)"
+        return super().field_problem(name, value, current, tier)
 
     def run_utility(self, name: str, *, dry_run: bool) -> Any:
         return self.driver.run(name, dry_run=dry_run)

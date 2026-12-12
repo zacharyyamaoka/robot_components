@@ -32,7 +32,7 @@ from robot_drivers import IdealServo   # any driver with the ServoDriver calls (
 
 from robot_components import component
 
-servo = component(IdealServo("hinge"))   # the registry picks ServoComponent from the driver's settings type
+servo = component(IdealServo("hinge"))   # the registry picks ServoComponent from the driver's config type
 
 command = ServoCommand(name=("hinge",), position=np.array([0.05]))
 out = servo.update(set_state=command)
@@ -41,7 +41,7 @@ print(type(servo).__name__, out.current_state.position, out.status, out.diagnost
 ```
 
 **Extend it:** subclass `PartComponent` (or `RobotComponent` for software), then `register("my_type", MyComponent,
-settings_type=MySettings)` or hand-wire `MyComponent(driver=...)` —
+config_type=MyConfig)` or hand-wire `MyComponent(driver=...)` —
 [Write your own component](https://zacharyyamaoka.github.io/robot_components/how-to/write-your-own-component/).
 <!-- --8<-- [end:quickstart] -->
 
@@ -51,9 +51,9 @@ settings_type=MySettings)` or hand-wire `MyComponent(driver=...)` —
 **In scope:**
 
 - **The registry** (`robot_components.registry`): `component(driver)` puts any driver inside its part type's component,
-  found from the driver's settings type and `kind` (servo, camera rgb / rgbd / hyperspectral, conveyor, switch/light,
+  found from the driver's config type and `kind` (servo, camera rgb / rgbd / hyperspectral, conveyor, switch/light,
   can_bus: `COMPONENT_CLASS`; any other type: the generated wrapper `hardware.part_component`); `register(key, cls,
-  settings_type=...)` adds your own. robot_drivers and every driver package stay plain Python: this is the only layer
+  config_type=...)` adds your own (`settings_type=` still works). robot_drivers and every driver package stay plain Python: this is the only layer
   that knows like_keras (robot_drivers.component is a deprecated shim over it).
 - **The component ladder** (`robot_components.ladder`): C0 wraps, C1 ports (standard ports, set_config read back, a
   utility answered, an actuator's set_state takes effect), C2 RobotDx (io-monitor reads it through its exposed like_keras
@@ -67,8 +67,8 @@ settings_type=MySettings)` or hand-wire `MyComponent(driver=...)` —
 - `PartComponent`: a driver inside, reached only through its `typing.Protocol` (`robot_components.driver_protocols`,
   stdlib + robot_msgs only, so drivers never import like_keras). `ServoComponent`, `ConveyorComponent` (a belt:
   `set_state` speed in, JointState out), `SwitchComponent` (a relay-switched light: `set_state` on/off in, SwitchState
-  out, SwitchSettings' watchdog on `set_config`), `CanBusComponent` (a CAN adapter's bus, read-only: CanBusStatus out,
-  CanBusSettings on `set_config`), `CameraComponent`, `RgbdCameraComponent` and `HyperspectralCameraComponent`
+  out, SwitchConfig's watchdog on `set_config`), `CanBusComponent` (a CAN adapter's bus, read-only: CanBusStatus out,
+  CanBusConfig on `set_config`), `CameraComponent`, `RgbdCameraComponent` and `HyperspectralCameraComponent`
   (a spectral cube on `current_state`) on it. Each type's diagnostics are a spec of plain frozen data
   (robot_diagnostics' `ServoDiagnostics`, `CameraDiagnostics`, `RgbdCameraDiagnostics`, `CanBusDiagnostics`; `ConveyorDiagnostics` and
   `HyperspectralCameraDiagnostics`, `SwitchDiagnostics` are this package's until robot_diagnostics has them): `observe` on every read into

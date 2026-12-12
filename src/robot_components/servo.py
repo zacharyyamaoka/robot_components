@@ -37,9 +37,9 @@ class ServoComponent(PartComponent):
         dx: ServoDiagnostics = ServoDiagnostics()
 
     set_state = In("control/ServoCommand", optional=True)
-    set_config = In("control/ServoSettings", optional=True, fresh=True)
+    set_config = In("control/ServoConfig", optional=True, fresh=True)
     current_state = Out("control/ServoState")
-    current_config = Out("control/ServoSettings")
+    current_config = Out("control/ServoConfig")
 
     def act(self, inputs: dict[str, Any]) -> None:
         command = inputs.get("set_state")

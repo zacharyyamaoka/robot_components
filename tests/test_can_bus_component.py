@@ -48,8 +48,8 @@ def test_can_bus_component_is_a_read_only_part_component_on_the_can_bus_messages
     assert extra == set()
     assert "set_state" not in ports
     assert ports["current_state"].type == "control/CanBusStatus"
-    assert ports["set_config"].type == "control/CanBusSettings"
-    assert ports["current_config"].type == "control/CanBusSettings"
+    assert ports["set_config"].type == "control/CanBusConfig"
+    assert ports["current_config"].type == "control/CanBusConfig"
 
 
 def test_can_bus_driver_protocol_and_robot_diagnostics_spec_are_exported():

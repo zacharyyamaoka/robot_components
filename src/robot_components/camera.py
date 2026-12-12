@@ -6,11 +6,13 @@
 
     camera = RgbdCameraComponent(driver=GenericCamera("front", kind="rgbd"))   # driver_realsense's part the same
     with lk.System("cell") as cell:
-        camera_out = camera(set_config=tuner.settings)
+        camera_out = camera(set_config=tuner.config)
         detector(image=camera_out.current_state, depth=camera_out.depth)
 
 `current_state` is the colour Image (an RGBD driver's colour too); the RGBD component adds `depth`, so every colour
-camera's `current_state` is one port type. A hyperspectral camera's `current_state` is its spectral cube
+camera's `current_state` is one port type. A stream switched off (CameraConfig `depth_enabled` False, robot_msgs 0.37)
+keeps its port and sends nothing on it: the driver's read is then the colour Image alone, `current_config` says depth is
+off, and the diagnostics treat it as off on purpose (`RgbdCameraComponent.dx_spec`). A hyperspectral camera's `current_state` is its spectral cube
 (`HyperspectralCameraComponent`), a different type, so it has its own class and a colour component refuses its driver. `camera_info` (the optics) publishes when it may have changed: the first step, after a
 set_config, a utility or a get_config. A camera has no `set_state`: a sensor's state is read, never set.
 
@@ -47,9 +49,9 @@ class CameraComponent(PartComponent):
         depth: Any = None  # the last depth Image (an RGBD driver's)
         camera_info: Any = None  # the optics, as last read
 
-    set_config = In("sensor/CameraSettings", optional=True, fresh=True)
+    set_config = In("sensor/CameraConfig", optional=True, fresh=True)
     current_state = Out("sensor/Image")
-    current_config = Out("sensor/CameraSettings")
+    current_config = Out("sensor/CameraConfig")
     camera_info = Out("sensor/CameraInfo")
 
     def activate(self) -> None:
@@ -96,14 +98,46 @@ class RgbdCameraComponent(CameraComponent):
 
     depth = Out("sensor/Image")
 
+    def depth_off(self) -> bool:
+        """The depth stream is off on purpose: the config in effect says `depth_enabled` False."""
+        return getattr(self.state.current_config, "depth_enabled", None) is False
+
+    def dx_spec(self) -> Any:
+        """RgbdCameraDiagnostics, without its depth check while the depth stream is off on purpose. WHY (Zach's design,
+        2026-12-11): a switched-off stream is a declared port that sends nothing, and the diagnostics treat it as off,
+        not stale or missing. The other tasks keep their state (same names), so turning depth back on resumes."""
+        spec = super().dx_spec()
+        if not self.depth_off() or getattr(spec, "depth_valid", None) is None:
+            return spec
+        cached = self.__dict__.get("_rc_depth_off_spec")
+        if cached is None or cached[0] is not spec:
+            cached = (spec, dataclasses.replace(spec, depth_valid=None))
+            self.__dict__["_rc_depth_off_spec"] = cached
+        return cached[1]
+
     def dx_reading(self, reading: Any) -> Any:
-        """RgbdCameraDiagnostics reads the whole RgbdFrame (its colour checks through `color`, plus valid depth)."""
+        """RgbdCameraDiagnostics reads the whole RgbdFrame (its colour checks through `color`, plus valid depth). A
+        driver whose depth stream is off reads the colour Image alone; the checks then read it as a frame without depth,
+        so the colour checks (stamp, rate, blank) keep judging it."""
+        from robot_msgs.sensor import Image
+
+        if isinstance(reading, Image):
+            return _ColourOnly(color=reading, depth=None, header=reading.header)
         return reading
+
+
+@dataclasses.dataclass(frozen=True)
+class _ColourOnly:
+    """What the RGBD diagnostics read when the depth stream is off: the colour Image as `color`, no `depth`."""
+
+    color: Any
+    depth: Any
+    header: Any
 
 
 class HyperspectralCameraComponent(CameraComponent):
     """A camera whose read is a spectral cube: `current_state` is the cube itself (robot_drivers' SpectralFrame, `data`
-    (lines, pixels, bands), `wavelengths` m, `header`), the rest as the colour camera (`camera_info`, CameraSettings on
+    (lines, pixels, bands), `wavelengths` m, `header`), the rest as the colour camera (`camera_info`, CameraConfig on
     `set_config` / `current_config`). A driver whose `kind` is not "hyperspectral" is refused at activate.
 
     WHY `current_state` untyped (`object`): robot_msgs has no message for a spectral cube yet (robot_drivers PEP 0005

@@ -93,8 +93,8 @@ def test_switch_component_is_an_actuator_part_component_on_the_switch_messages()
     assert extra == {"set_state"}
     assert ports["set_state"].type == "control/SwitchCommand"
     assert ports["current_state"].type == "control/SwitchState"
-    assert ports["set_config"].type == "control/SwitchSettings"
-    assert ports["current_config"].type == "control/SwitchSettings"
+    assert ports["set_config"].type == "control/SwitchConfig"
+    assert ports["current_config"].type == "control/SwitchConfig"
 
 
 def test_switch_driver_protocol_and_diagnostics_are_exported():
