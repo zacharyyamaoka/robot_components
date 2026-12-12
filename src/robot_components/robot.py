@@ -24,7 +24,8 @@ The standard ports, the same names on every robot component (only their message 
     out  current_config   its config as it reads back (what is in effect): first step, after a set_config, a utility or a
                           get_config; header.meta["apply"] = each field's tier (live / restart / fixed), ["generation"]
     out  diagnostics      its health, computed by the component itself (dx), ~1 Hz                  DiagnosticRecord
-    out  status           its readiness, robot_msgs std.MODES: when it changes, or on get_status    str
+    out  status           where it is, outer to inner: lifecycle / mode.leaf / activity + code    ComponentStatus
+                          (set_activity); when any of it changes, or on get_status
     out  response         the answer to `request` or to a set_config ("done" or "refused"; a set_config's per-field
                           outcomes and generation in header.meta)                                    UserResponse
     out  log              every line `self.log` takes                                                LogRecord
@@ -159,6 +160,13 @@ class RobotComponent(Component):
         # WHY kept here (Zach, 2026-12-11: "the robot component would hold the state machine state basically in a
         # thing. We can call it like SM state"): the machine is pure, so its whole memory is this one string.
         sm_state: str = ""  # the state machine's state (machines/<type>.scxml), e.g. "faulted"; "" before the first step
+        # the inner level, inside operational (robot_msgs ComponentStatus): idle / running / succeeded / failed, plus the
+        # component's own detail, a dotted code ("homing.j2"), a sentence and key values
+        activity: str = "idle"
+        activity_code: str = ""
+        activity_message: str = ""
+        activity_values: dict = dataclasses.field(default_factory=dict)
+        published: str = ""  # where the last ComponentStatus sent said it was (JSON); lazy: send only when it differs
         refusal: str = ""  # this step's refused set_config or set_state, "" when none
         control_enabled: bool = True  # the `control` input as last received (enabled until a False arrives)
         finding: Any = None  # the newest finding a software step returned (a part diagnoses its spec instead)
@@ -175,9 +183,9 @@ class RobotComponent(Component):
     current_state = Out(object)
     current_config = Out(object)
     diagnostics = Out("std/DiagnosticRecord", monitor=True)  # its health ("dx"), rolled up (see the module WHY)
-    # WHY a str, not a message: robot_msgs has no status message; its std.MODES are strings, and the same value is
-    # diagnostics.mode (which the wire and the recorder carry). A wire-carried status is a robot_msgs proposal.
-    status = Out(str)
+    # WHY one message for all three levels (Zach, Daily Note 2026-12-12: "Lifecycle outer / mode/readiness / Activity
+    # ... for now I think we can emit via a single port"): one read says exactly where the component is, outer to inner.
+    status = Out("std/ComponentStatus")
     response = Out("interaction/UserResponse")
     log = Out("std/LogRecord", monitor=True)  # `self.log` stands for it in wiring: reader(lines=arm.log)
     metrics = Out("std/Metrics", monitor=True)
@@ -236,6 +244,19 @@ class RobotComponent(Component):
         """The type's own context for its machine, beyond the part inputs (error, diagnostics, control, driver
         status) every machine reads: e.g. a servo's fault code. Read from what the component already holds."""
         return {}
+
+    def set_activity(self, activity: str, code: str = "", message: str = "", **values: Any) -> None:
+        """Say what the component is doing inside operational: ``idle``, ``running``, ``succeeded`` or ``failed``
+        (BehaviorTree.CPP's NodeStatus), with its own detail: a dotted code (``"homing.j2"``), one sentence and key
+        values. Published on `status` at the end of this step, only if it changed where the component is.
+
+        A utility the component runs sets it for you (``succeeded`` / ``failed``, code = the utility's name)."""
+        from robot_msgs.std.component_status import ACTIVITIES
+
+        if activity not in ACTIVITIES:
+            raise ValueError(f"activity must be one of {ACTIVITIES}, got {activity!r}")
+        self.state.activity, self.state.activity_code, self.state.activity_message = activity, code, message
+        self.state.activity_values = {str(key): str(value) for key, value in values.items()}
 
     def run_utility(self, name: str, *, dry_run: bool) -> Any:
         """Run a named utility (an object with name, ok, message, dry_run, values); KeyError when there is none."""
@@ -396,8 +417,13 @@ class RobotComponent(Component):
             result = self.run_utility(verb, dry_run=tuple(request.args[:1]) == WRITE_DRY_RUN)
         except (KeyError, ValueError, TypeError) as error:  # an unknown utility is a KeyError (the PEP 0005 part outside)
             reason = error.args[0] if error.args else type(error).__name__
+            if not isinstance(error, KeyError):  # WHY: an unknown name ran nothing; a utility that raised did fail
+                self.set_activity("failed", _activity_code(verb), str(reason))
             return UserResponse(header=Header(**header, meta={"utility": verb}), request_id=request.request_id,
                                 status="refused", text=str(reason))
+        if not result.dry_run:  # WHY: a dry run did nothing, so the component is still doing what it was
+            self.set_activity("succeeded" if result.ok else "failed", _activity_code(result.name), result.message,
+                              **{key: json.dumps(value) for key, value in result.values.items()})
         meta = {"utility": result.name, "ok": json.dumps(result.ok), "dry_run": json.dumps(result.dry_run),
                 **{f"value.{key}": json.dumps(value) for key, value in result.values.items()}}
         return UserResponse(header=Header(**header, meta=meta), request_id=request.request_id, status="done",
@@ -545,9 +571,10 @@ class RobotComponent(Component):
     def _held_level(self) -> str:
         return self.state.diagnostics.level if self.state.diagnostics is not None else "unknown"
 
-    def _status(self, publish: set[str], *, error: BaseException | None, level: str) -> str | None:
+    def _status(self, publish: set[str], *, error: BaseException | None, level: str) -> Any:
         """The State Machine box's shell: give the machine its context, keep its state in `state.sm_state`, and
-        publish `status` lazily: only when the box changed, or when a get_status asked for it."""
+        publish `status` (a ComponentStatus: lifecycle / mode.leaf / activity) lazily: only when where the component is
+        changed, or when a get_status asked for it."""
         # WHY imported here (like_keras A75): the status machine needs python-statemachine, and importing this package
         # must not (the hardware tree, robot_components.hardware, is used where it is not installed)
         from robot_components.status import machine, part_inputs, step
@@ -558,9 +585,27 @@ class RobotComponent(Component):
                              driver_status=None if raised is not None else driver_status)
         sm_state, status = step(machine(self.machine), self.state.sm_state or self.state.status,
                                 {**inputs, **self.machine_inputs()})
-        changed = status != self.state.status
         self.state.sm_state, self.state.status = sm_state, status
-        return status if changed or "status" in publish else None
+        message = self._component_status()
+        where = json.dumps(_where(message))
+        if where != self.state.published or "status" in publish:
+            self.state.published = where
+            return message
+        return None
+
+    def _component_status(self) -> Any:
+        """Where the component is now, outer to inner. Lifecycle is ``active``: forward only runs while active (like_keras
+        A88); the inactive projection comes from runtime_report once A88 lands."""
+        from robot_msgs.std import ComponentStatus, Header
+
+        state = self.state
+        if state.activity == "running" and state.status != "operational":  # WHY: left operational mid-task
+            self.set_activity("failed", state.activity_code, f"interrupted: {state.status}.{state.sm_state}")
+        mode = state.status or "initialization"
+        leaf = state.sm_state if state.sm_state and state.sm_state != mode else ""
+        return ComponentStatus(header=Header(stamp=self.dx_clock(), meta=state.activity_values),
+                               path=self.diagnostic_path(), lifecycle="active", mode=mode, leaf=leaf,
+                               activity=state.activity, code=state.activity_code, message=state.activity_message)
 
     def _expected_period(self) -> float:
         return float(self.period() or 1.0)
@@ -586,6 +631,20 @@ class RobotComponent(Component):
         self.state.diagnosed_at = self.now()
         self.state.diagnostics = record  # the component's own record; what is published is rolled up with the runtime's
         return self._rolled(record)
+
+
+def _where(status: Any) -> tuple:
+    """Everything a ComponentStatus says but its stamp: two that agree here are the same news."""
+    return (status.lifecycle, status.mode, status.leaf, status.activity, status.code, status.message,
+            tuple(sorted(status.header.meta.items())))
+
+
+def _activity_code(name: str) -> str:
+    """A utility's name as an activity code: lowercase snake_case ("Rezero" -> "rezero", "set-zero" -> "set_zero")."""
+    import re
+
+    code = re.sub(r"[^a-z0-9_.]+", "_", re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", str(name)).lower()).strip("_.")
+    return code if code and code[0].isalpha() else f"utility_{code}".strip("_")
 
 
 def _fields(config: Any) -> list[tuple[str, Any]]:

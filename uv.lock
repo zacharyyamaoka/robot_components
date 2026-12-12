@@ -516,6 +516,7 @@ requires-dist = [
     { name = "dora-rs", marker = "extra == 'test'", specifier = "==1.2.0" },
     { name = "dora-rs-cli", marker = "extra == 'dora'", specifier = "==1.2.0" },
     { name = "dora-rs-cli", marker = "extra == 'test'", specifier = "==1.2.0" },
+    { name = "foxglove-sdk", marker = "extra == 'foxglove'", specifier = ">=0.31" },
     { name = "import-linter", marker = "extra == 'test'", specifier = ">=2.1" },
     { name = "numpy", marker = "extra == 'wire'", specifier = ">=1.26" },
     { name = "pyarrow", marker = "extra == 'dora'" },
@@ -525,10 +526,13 @@ requires-dist = [
     { name = "rerun-sdk", marker = "extra == 'rerun'", specifier = ">=0.24" },
     { name = "ruff", marker = "extra == 'test'", specifier = ">=0.8" },
 ]
-provides-extras = ["wire", "dora", "rerun", "test"]
+provides-extras = ["wire", "dora", "rerun", "foxglove", "test"]
 
 [package.metadata.requires-dev]
-dev = [{ name = "robot-msgs", editable = "../../../../../../../home/bam/robot_msgs" }]
+dev = [
+    { name = "robot-msgs", editable = "../robot_msgs" },
+    { name = "websocket-client", specifier = ">=1.8" },
+]
 
 [[package]]
 name = "markdown"
@@ -1361,8 +1365,10 @@ provides-extras = ["component"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "like-keras", extras = ["rerun", "foxglove"], editable = "/home/bam/like_keras" },
     { name = "pytest", specifier = ">=8" },
     { name = "pyyaml", specifier = ">=6" },
+    { name = "robot-component-viz", editable = "/home/bam/robot_component_viz" },
     { name = "robot-components", editable = "/home/bam/robot_components" },
     { name = "robot-models-lib", extras = ["mujoco"], editable = "/home/bam/robot_models" },
 ]
@@ -1451,7 +1457,7 @@ docs = [
 
 [[package]]
 name = "robot-msgs"
-version = "0.39.1"
+version = "0.40.0"
 source = { editable = "/home/bam/robot_msgs" }
 dependencies = [
     { name = "dataclass-values" },

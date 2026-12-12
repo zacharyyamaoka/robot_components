@@ -155,7 +155,7 @@ def test_each_part_type_is_a_part_component_with_typed_robot_msgs_ports():
         "current_state": (True, "control/ServoState"),
         "current_config": (True, "control/ServoConfig"),
         "diagnostics": (True, "std/DiagnosticRecord"),
-        "status": (True, "python:builtins.str"),
+        "status": (True, "std/ComponentStatus"),
         "response": (True, "interaction/UserResponse"),
     }
     camera = {
@@ -165,7 +165,7 @@ def test_each_part_type_is_a_part_component_with_typed_robot_msgs_ports():
         "current_state": (True, "sensor/Image"),
         "current_config": (True, "sensor/CameraConfig"),
         "diagnostics": (True, "std/DiagnosticRecord"),
-        "status": (True, "python:builtins.str"),
+        "status": (True, "std/ComponentStatus"),
         "response": (True, "interaction/UserResponse"),
         "camera_info": (True, "sensor/CameraInfo"),
         "compressed": (True, "sensor/CompressedImage"),
@@ -214,7 +214,7 @@ def test_every_robot_component_exposes_the_same_standard_ports(cls):
 def test_a_software_component_answers_the_standard_ports_without_a_driver():
     planner = Planner()
     first = planner.update()
-    assert first.current_state is None and first.diagnostics.code == "NoInput" and first.status == "operational"
+    assert first.current_state is None and first.diagnostics.code == "NoInput" and first.status.mode == "operational"
     assert first.current_config == Planner.Config(), "a software component's config is its Config"
     seen = ServoState(name=("j1",), position=np.array([0.3]), header=Header(stamp=1.0))
     out = planner.update(joint_state=seen, request=request("get_config"))
@@ -705,13 +705,13 @@ def test_the_component_reaches_the_driver_only_through_its_protocol():
 def test_a_get_request_publishes_its_port_this_step():
     servo = pt.ServoComponent(driver=StateOnlyServo())
     first = servo.update()
-    assert first.current_config is not None and first.status == "operational"
+    assert first.current_config is not None and first.status.mode == "operational"
     quiet = servo.update()
     assert quiet.current_config is None and quiet.status is None, "config and status publish when they may have changed"
     asked = servo.update(request=request("get_config"))
     assert asked.current_config is not None and asked.response.status == "done"
     asked = servo.update(request=request("get_status"))
-    assert asked.status == "operational" and asked.response.header.meta == {"get": "status"}
+    assert asked.status.mode == "operational" and asked.response.header.meta == {"get": "status"}
     refused = servo.update(request=request("no_such_utility"))
     assert refused.response.status == "refused" and "no_such_utility" in refused.response.text
 

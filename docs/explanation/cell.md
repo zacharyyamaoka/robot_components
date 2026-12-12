@@ -108,7 +108,7 @@ flowchart LR
   config_box --> out_config([current_config])
   state_box --> out_state([current_state])
   dx --> out_dx([diagnostics + lk health])
-  sm --> out_status([status: std.MODES])
+  sm --> out_status([status: ComponentStatus])
   core --> out_log([log])
   classDef later stroke-dasharray: 5 5,opacity:0.6
 ```

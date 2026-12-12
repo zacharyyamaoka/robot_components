@@ -22,7 +22,7 @@ An actuator part (`ServoComponent`) adds `set_state` (`control/ServoCommand`, la
 | `current_state` | ServoState / JointState (a conveyor) / SwitchState (a switch) / CanBusStatus (a CAN bus) / Image / a spectral cube (hyperspectral) | every step |
 | `current_config` | the config as it reads back (what is in effect); `header.meta["apply"]` = each field's tier, `["generation"]` | first step, after a set_config, a utility or a get_config |
 | `diagnostics` | `std/DiagnosticRecord` | every `dx_period_s` (1 s by default; every update when run eager), on `get_diagnostics`, and when the status changes; computed by the component from the state it saved |
-| `status` | `str`, robot_msgs `std.MODES`, from the state machine ([the cell](cell.md)) | when it changes, or on `get_status` |
+| `status` | robot_msgs `ComponentStatus`: lifecycle / mode + leaf (the state machine, [the cell](cell.md)) / activity idle, running, succeeded, failed + a dotted `code`, `message` and key values (`set_activity`; a utility sets it) | when any of it changes, or on `get_status` |
 | `response` | `interaction/UserResponse` (`done` / `refused`); for a set_config, `header.meta["outcomes"]` per field and `["generation"]` | the step a request or a set_config arrives |
 
 Actuators (`ServoComponent`, `ConveyorComponent`, `SwitchComponent`) add `set_state`; a switch re-sends its last accepted
