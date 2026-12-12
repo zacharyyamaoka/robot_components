@@ -123,7 +123,7 @@ flowchart LR
 | `(Bool) control` | `control` input, held in `state.control_enabled` (default True) | `robot.py` `forward` |
 | `my_function()` | `step` (a part: `act` + `driver.read()` + `observe`, then robot_diagnostics' `observe` folds the reading into `state.dx_state`) | `robot.py`, `part.py` |
 | `diagnostics()` → `dx` | the type's spec (robot_diagnostics' `ServoDiagnostics`, `CameraDiagnostics`, ...: pure data) judged by `diagnose` over `state.dx_state`, when `dx_due` (Config `dx_period_s`, 1 s by default); the rollup record is published | `diagnostics.py`, `part.py` `diagnose_now` |
-| State Machine → `status` | `transition(previous, error=, diagnostics_level=, control_enabled=, driver_status=)` | `machines/part_status.scxml`, stepped by `status.py` |
+| State Machine → `status` | `status.step(machine, sm_state, inputs)`, the inputs from `part_inputs(...)` + the type's `machine_inputs()` | `machines/<type>.scxml`, stepped by `status.py` |
 | `config`, `state`, `logs`, `dx`, `status` out | `current_config`, `current_state`, lk `log`, `diagnostics` (+ lk `health`), `status` | `robot.py` |
 | `data_sync()`, `data_spliter()`, `result_handler()`, `data` out | not built: needed once a component fuses async inputs | |
 
@@ -151,14 +151,22 @@ context: the part inputs below, plus the type's own (`machine_inputs()`). The ma
 sits in, so states can be fine-grained inside (`faulted`, `bus_off`) while every consumer still reads the same five
 readiness words.
 
-**Lazy (the default).** `status` is published only when the box changes, plus on `get_status`. The ~1 Hz
-DiagnosticRecord carries the same mode as its heartbeat, so a consumer that joins late still learns it. A change of
-state *inside* a box (`streaming` → `stream_off`) is visible in `current_state`'s `sm_state` and is not a status change.
+**One message, three levels (PEP 0009).** `status` is a robot_msgs `ComponentStatus`: where the component is, outer to
+inner, `lifecycle / mode.leaf / activity` (`active / operational.ready / running homing.j2`). Lifecycle is like_keras
+A88's; mode is the box and leaf the state inside it; activity is `Activity.IDLE` / `RUNNING` / `SUCCEEDED` / `FAILED`
+(robot_msgs `StrEnum`s), set with `set_activity(...)` plus a dotted code, a sentence and key values.
 
-The part rows, the same in every part machine, are PEP 0003's table. First match wins:
+**Lazy (the default).** `status` is published only when any of that changes, plus on `get_status`. The ~1 Hz
+DiagnosticRecord carries the same mode as its heartbeat, so a consumer that joins late still learns it. While A88 holds
+the component out of `active`, its once-a-second `runtime_report` steps the machine instead of `forward`, so a paused
+part still says `inactive / maintenance.inactive / idle` and keeps beating.
+
+The part rows, the same in every part machine, are PEP 0003's table, after the lifecycle rows (outer first). First
+match wins:
 
 | # | When | Goes to (box › state) |
 |---|---|---|
+| L | like_keras A88's lifecycle is `finalized` / `error_processing` / `unconfigured` / `inactive` | offline › `finalized` / `error_processing`, initialization › `unconfigured`, maintenance › `inactive` |
 | 1 | the driver's `status()` raised, or said something outside `std.MODES` | offline › `unreachable` |
 | 2 | the driver says `offline` | offline › `unreachable` |
 | 3 | the driver says `initialization` or `software_update` | initialization › `starting`, software_update › `updating` |
