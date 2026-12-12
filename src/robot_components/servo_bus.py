@@ -9,6 +9,9 @@
     out.j1__current_state        # a projection: j1's own ServoState, the same stamp
     out.j1__diagnostics          # j1's own DiagnosticRecord (path "arm_bus/j1"); RobotDx draws arm_bus/j1 as a child
 
+    arm_bus.j1.current_state     # each servo is a VIEW of the bus (like_keras.view, A96): its ports are the bus's
+    arm_bus.j3(set_config=cfg)   # (inside a block) a servo's config lands in the bus's one step, batched
+
 Zach, 2026-12-12: "we basically never communciate directly to each servo." "the simplest would be for us to just know
 ahead of time which servos are on what bus. that is important hardware information." "you send it to each servo and
 then it combines in the backend (feels messy)" "You have a bus. you can always send a message toa single servo on the
@@ -32,6 +35,15 @@ So (design: bam_roadmap reports/architecture-prior-art-m1-2026-12-12.html, "Roun
 - **One forward = one exchange**: `driver.command(set_state)` latches, `driver.exchange()` sends every board's frame in
   one bounded exchange and decodes every reply. A board that does not answer costs only itself: its channel reads
   `NotHeard` at error after `Config.not_heard_after` exchanges in a row without its reply.
+- **Each servo is a view** (like_keras.view, CONTRACT §15 A96; Zach, 2026-12-12: "For me projection is exactly the right
+  word its a view." "just like kina like batch assign confugiruations."): `ServoView` declares `current_state`,
+  `current_config`, `diagnostics` (monitor) and `set_config` per servo; on the wire they are the bus's
+  `<joint>__<port>`, and `describe()` lists them under the bus (`"views"`), so a tool draws `arm_bus/j1` from the
+  datasheet instead of parsing `__`. A servo cannot be placed, added to a System or stepped: the bus runs it. Every
+  servo `set_config` written in one tick reaches the driver as ONE batch, `configure_channels({joint: ServoConfig})`
+  (an optional ServoBusDriver call); a driver without it configures the bus as a whole, so a per-servo set is refused
+  with that reason and the bus keeps running. `<joint>__current_config` is the channel's config in effect
+  (`channel_settings()` when the driver has it, else the bus's caps), published on the first step and after a change.
 - **A88**: `configure` (unconfigured -> inactive) checks the driver against the protocol and its channels against this
   class's, so a bus wired to the wrong hardware never activates; `activate` repeats the check for an eager `update()`.
 """
@@ -43,6 +55,7 @@ import keyword
 from typing import Any
 
 from like_keras.component import In, Out, path
+from like_keras.view import View, Views
 
 from robot_components import diagnostics as dx
 from robot_components.diagnostics import ServoDiagnostics
@@ -51,6 +64,17 @@ from robot_components.part import PartComponent
 from robot_components.reporting import SEVERITY
 
 STATE_COLUMNS = ("position", "velocity", "effort", "temperature", "voltage", "fault")
+
+
+class ServoView(View):
+    """One servo on a bus, as a view of its ServoBusComponent (like_keras.view, CONTRACT §15 A96): its slice of the
+    bus's state, its config in effect, its own diagnostics, and a config written to it alone. No forward: the bus's
+    one exchange produces every servo's values."""
+
+    current_state = Out("control/ServoState")
+    current_config = Out("control/ServoConfig")
+    diagnostics = Out("std/DiagnosticRecord", monitor=True)
+    set_config = In("control/ServoConfig", optional=True, fresh=True)
 
 
 class ServoBusComponent(PartComponent):
@@ -76,6 +100,7 @@ class ServoBusComponent(PartComponent):
         channel_dx: dict = dataclasses.field(default_factory=dict)  # joint -> its dx_state (robot_diagnostics)
         unheard: dict = dataclasses.field(default_factory=dict)  # joint -> exchanges in a row without its reply
         channel_diagnostics: dict = dataclasses.field(default_factory=dict)  # joint -> its last DiagnosticRecord
+        channel_config: dict = dataclasses.field(default_factory=dict)  # joint -> its ServoConfig in effect
 
     set_state = In("control/ServoCommand", optional=True)
     set_config = In("control/ServoConfig", optional=True, fresh=True)
@@ -124,6 +149,7 @@ class ServoBusComponent(PartComponent):
 
     def step(self, inputs: dict[str, Any], publish: set[str], *,
              changed: bool) -> tuple[dict[str, Any], Any, BaseException | None]:
+        configured = self._configure_channels(inputs)
         command = inputs.get("set_state")
         if command is not None:
             if self.state.control_enabled:
@@ -153,7 +179,50 @@ class ServoBusComponent(PartComponent):
             self.state.channel_dx[joint] = dx.observe(spec, self.state.channel_dx.get(joint) or dx.initial_state(spec),
                                                       projection, now)
             values[f"{joint}__current_state"] = projection
+        if configured or changed or not self.state.channel_config:
+            values.update(self._channel_configs(now))
         return values, None, read_error
+
+    def _configure_channels(self, inputs: dict[str, Any]) -> bool:
+        """Every servo's `set_config` of this step as ONE batch to the driver (`configure_channels`); True when one
+        was applied. WHY one call (Zach, 2026-12-12: "batch assign configurations"): the bus owns the wire, so the
+        per-servo writes of a tick go out together, as the per-servo commands do in `set_state`."""
+        batch = {joint: inputs[f"{joint}__set_config"] for joint in self.channels
+                 if inputs.get(f"{joint}__set_config") is not None}
+        if not batch:
+            return False
+        names = ", ".join(batch)
+        if not self.state.control_enabled:
+            self._refuse("set_config")
+            return False
+        apply = getattr(self.driver, "configure_channels", None)
+        if apply is None:
+            self.state.refusal = (f"set_config of {names} refused: {type(self.driver).__name__} configures the bus "
+                                  "as a whole (no configure_channels); write the bus's own set_config")
+            self.log.warning(self.state.refusal)
+            return False
+        _, error = self._call("set_config", apply, batch, log_level="warning")
+        return error is None
+
+    def _channel_configs(self, now: float) -> dict[str, Any]:
+        """Each servo's config in effect, on its `<joint>__current_config`: the driver's `channel_settings()` when it
+        has one, else the bus's caps (one config for every channel), framed to the joint."""
+        from robot_msgs.std import Header
+
+        read = getattr(self.driver, "channel_settings", None)
+        configs, _ = self._call("read_config", read, refusal=False) if read is not None else (None, None)
+        if configs is None:
+            caps, _ = self._call("read_config", self.driver.settings, refusal=False)
+            configs = {joint: caps for joint in self.channels} if caps is not None else {}
+        values = {}
+        for joint in self.channels:
+            config = configs.get(joint)
+            if config is None:
+                continue
+            config = dataclasses.replace(config, header=Header(stamp=now, frame_id=joint))
+            self.state.channel_config[joint] = config
+            values[f"{joint}__current_config"] = config
+        return values
 
     def diagnose_now(self, now: float) -> Any:
         """Each channel's own record (published on its `<joint>__diagnostics` this step), and the bus's: the worst."""
@@ -212,8 +281,9 @@ _CLASSES: dict[tuple[str, ...], type] = {}
 
 
 def servo_bus_class(channels: tuple[str, ...]) -> type[ServoBusComponent]:
-    """The ServoBusComponent class with a `<joint>__current_state` / `<joint>__diagnostics` pair per channel, made once
-    per channel list and registered in this module, so `module:qualname` names it (a deployment sheet's impl)."""
+    """The ServoBusComponent class with one ServoView per channel (`<joint>__current_state`, `__current_config`,
+    `__diagnostics`, `__set_config`), made once per channel list and registered in this module, so `module:qualname`
+    names it (a deployment sheet's impl)."""
     channels = tuple(str(joint) for joint in channels)
     if not channels:
         raise ValueError("a servo bus needs at least one channel (joint name -> address)")
@@ -223,16 +293,14 @@ def servo_bus_class(channels: tuple[str, ...]) -> type[ServoBusComponent]:
                          "'__'")
     cls = _CLASSES.get(channels)
     if cls is None:
-        ports: dict[str, Any] = {"channels": channels}
-        for joint in channels:
-            ports[f"{joint}__current_state"] = Out("control/ServoState")
-            ports[f"{joint}__diagnostics"] = Out("std/DiagnosticRecord", monitor=True)
+        # WHY views, not hand-made `<joint>__<port>` ports (like_keras A96): the same ports on the wire, and every
+        # tool reads the servos from describe()'s "views" instead of parsing the separator
         name = "ServoBusComponent_" + "_".join(channels)
-        cls = type(name, (ServoBusComponent,), ports)
+        cls = type(name, (ServoBusComponent,), {"channels": channels, "views": Views(ServoView, names=channels)})
         cls.__module__, cls.__qualname__ = __name__, name
         globals()[name] = cls
         _CLASSES[channels] = cls
     return cls
 
 
-__all__ = ["ServoBusComponent", "servo_bus_class"]
+__all__ = ["ServoBusComponent", "ServoView", "servo_bus_class"]

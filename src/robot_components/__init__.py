@@ -54,7 +54,7 @@ from robot_components.driver_protocols import (
 )
 from robot_components.part import PartComponent
 from robot_components.registry import COMPONENT_CLASS, component, register
-from robot_components.servo_bus import ServoBusComponent, servo_bus_class
+from robot_components.servo_bus import ServoBusComponent, ServoView, servo_bus_class
 from robot_components.robot import (
     ACTUATOR_INPUTS,
     GETS,
@@ -85,5 +85,5 @@ __all__ = ["ACTUATOR_INPUTS", "COMPONENT_CLASS", "component", "register", "GETS"
            "CameraDriver", "CanBusComponent", "CanBusDiagnostics", "CanBusDriver", "ConveyorComponent", "ConveyorDiagnostics", "ConveyorDriver", "Diagnostics", "Finding",
            "HyperspectralCameraComponent", "HyperspectralCameraDiagnostics", "LifecycleBridge", "PartComponent", "PartDriver",
            "ReadySignal", "RgbdCameraComponent",
-           "RgbdCameraDiagnostics", "RobotComponent", "ServoBusComponent", "ServoBusDriver", "ServoComponent", "ServoDiagnostics", "ServoDriver", "SwitchComponent", "SwitchDiagnostics", "SwitchDriver", "diagnose",
+           "RgbdCameraDiagnostics", "RobotComponent", "ServoBusComponent", "ServoBusDriver", "ServoComponent", "ServoView", "ServoDiagnostics", "ServoDriver", "SwitchComponent", "SwitchDiagnostics", "SwitchDriver", "diagnose",
            "initial_state", "missing_calls", "observe", "servo_bus_class", "transition"]
