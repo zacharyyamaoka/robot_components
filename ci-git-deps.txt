@@ -1,0 +1,7 @@
+robot-msgs @ git+https://github.com/zacharyyamaoka/robot_msgs
+like-keras @ git+https://github.com/zacharyyamaoka/like_keras
+robot-diagnostics @ git+https://github.com/zacharyyamaoka/robot_diagnostics
+robot-metrics @ git+https://github.com/zacharyyamaoka/robot_metrics
+robot-models-lib @ git+https://github.com/zacharyyamaoka/robot_models
+robot-state-machine @ git+https://github.com/zacharyyamaoka/robot_state_machine
+robot-drivers @ git+https://github.com/zacharyyamaoka/robot_drivers
