@@ -1,4 +1,7 @@
-"""The robotic system's like_keras components, on one set of standard robot ports.
+"""The registry of standard robot components (servo, cameras, conveyor, switch, can_bus) + the base to build your own.
+
+    from robot_components import component                # any driver inside its part type's component
+    servo = component(IdealServo("hinge"))                # ServoComponent, on the standard robot ports
 
     from robot_components import RobotComponent, PartComponent, ServoComponent, CameraComponent, ConveyorComponent
 
