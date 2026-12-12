@@ -103,10 +103,10 @@ def test_software_component_describes_no_utilities():
 
 def test_run_utility_dry_run_over_request():
     servo = pt.ServoComponent(driver=generic_servo())
-    request = CommandRequest(header=Header(stamp=0.0), request_id="dry-1", source="test", text="reset", verb="reset",
+    request = CommandRequest(header=Header(stamp=0.0), request_id="dry-1", source="test", text="reboot", verb="reboot",
                              args=(1.0,))
     response = servo.update(request=request).response
     assert response.status == "done", response.text
     assert response.request_id == "dry-1"
-    assert response.header.meta["dry_run"] == "true" and response.header.meta["utility"] == "reset"
+    assert response.header.meta["dry_run"] == "true" and response.header.meta["utility"] == "reboot"
     assert lkp.utility_result(response).dry_run is True

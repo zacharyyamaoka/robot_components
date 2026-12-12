@@ -323,6 +323,16 @@ class ThroughServo:
     def utilities(self):
         return self.driver.utilities()
 
+    # WHY (2026-12-11, robot_drivers PEP 0008): utilities are methods on the protocol, each one run(name)
+    def check_comms(self):
+        return self.run("check_comms")
+
+    def reboot(self):
+        return self.run("reboot")
+
+    def identify(self):
+        return self.run("identify")
+
     def run(self, name, *, dry_run=False):
         response = self._step(request=request(name, dry_run=dry_run)).response
         if response.status != "done":
