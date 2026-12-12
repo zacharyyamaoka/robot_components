@@ -28,7 +28,7 @@ import pytest
 from robot_msgs.control import ServoCommand, ServoConfig, ServoState
 from robot_msgs.interaction import CommandRequest
 from robot_msgs.sensor import Image, RgbdFrame
-from robot_msgs.std import DiagnosticRecord, Header
+from robot_msgs.std import Activity, DiagnosticRecord, Header
 from robot_msgs.std.diagnostic_record import LEVELS, MODES
 
 import robot_components as pt
@@ -451,12 +451,12 @@ def test_status_says_where_the_component_is_lifecycle_mode_and_activity_in_one_m
     assert first.where == "active / operational.ready / idle"
     assert first.path == servo.diagnostic_path()
 
-    servo.set_activity("running", "homing.j2", "homing J2, 3 of 5", joint="j2", step=3)
+    servo.set_activity(Activity.RUNNING, "homing.j2", "homing J2, 3 of 5", joint="j2", step=3)
     out = servo.update().status
     assert out.where == "active / operational.ready / running homing.j2"
     assert (out.message, out.values) == ("homing J2, 3 of 5", {"joint": "j2", "step": "3"})
     assert servo.update().status is None, "nothing moved: nothing published"
-    servo.set_activity("running", "homing.j2", "homing J2, 4 of 5", joint="j2", step=4)
+    servo.set_activity("running", "homing.j2", "homing J2, 4 of 5", joint="j2", step=4)  # its word works too
     assert servo.update().status.message == "homing J2, 4 of 5", "its own detail changed: published"
 
     driver.next["fault"] = 33
@@ -492,6 +492,8 @@ def test_activity_is_the_standard_vocabulary():
     servo = pt.ServoComponent(driver=RecordingServo())
     with pytest.raises(ValueError, match="idle"):
         servo.set_activity("homing")
+    servo.set_activity(Activity.SUCCEEDED)
+    assert servo.state.activity == "succeeded" and type(servo.state.activity) is str, "State keeps the plain word"
 
 
 class KeepStatus(lk.Component):

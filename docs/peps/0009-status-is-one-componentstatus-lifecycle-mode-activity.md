@@ -41,7 +41,9 @@ plus a free code, message and key values (the DiagnosticRecord pattern).
 SCXML machine, PEP 0007), `activity` (BehaviorTree.CPP's NodeStatus, lower case) with a dotted `code`, a `message` and
 key values in `header.meta`. `where` reads it as one line: `active / operational.ready / running homing.j2`.
 
-- A component says what it does with `set_activity(activity, code, message, **values)`; a utility it runs sets
+- A component says what it does with `set_activity(Activity.RUNNING, code, message, **values)` (robot_msgs 0.41
+  `StrEnum`s `Lifecycle`, `Mode`, `Activity`: Zach 12-12, "you should be using an enum"; a member is its word, so the
+  wire and readers comparing with "running" are unchanged); a utility it runs sets
   `succeeded` / `failed` with the utility's name as the code (a dry run sets nothing).
 - `running` lives only inside `operational`: leaving operational mid-task turns it into `failed`, message
   `interrupted: <mode>.<leaf>`.

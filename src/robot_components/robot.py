@@ -85,6 +85,7 @@ import time
 from typing import TYPE_CHECKING, Any
 
 from like_keras.component import Component, In, Out, path
+from robot_msgs.std import Activity, Mode
 
 from robot_components.diagnostics import dx_due
 from robot_components.reporting import SEVERITY, log_message, metrics_message, period_of, runtime_condition
@@ -162,7 +163,7 @@ class RobotComponent(Component):
         sm_state: str = ""  # the state machine's state (machines/<type>.scxml), e.g. "faulted"; "" before the first step
         # the inner level, inside operational (robot_msgs ComponentStatus): idle / running / succeeded / failed, plus the
         # component's own detail, a dotted code ("homing.j2"), a sentence and key values
-        activity: str = "idle"
+        activity: str = "idle"  # an Activity's word (plain str: State goes to JSON)
         activity_code: str = ""
         activity_message: str = ""
         activity_values: dict = dataclasses.field(default_factory=dict)
@@ -245,17 +246,21 @@ class RobotComponent(Component):
         status) every machine reads: e.g. a servo's fault code. Read from what the component already holds."""
         return {}
 
-    def set_activity(self, activity: str, code: str = "", message: str = "", **values: Any) -> None:
-        """Say what the component is doing inside operational: ``idle``, ``running``, ``succeeded`` or ``failed``
-        (BehaviorTree.CPP's NodeStatus), with its own detail: a dotted code (``"homing.j2"``), one sentence and key
-        values. Published on `status` at the end of this step, only if it changed where the component is.
+    def set_activity(self, activity: Activity, code: str = "", message: str = "", **values: Any) -> None:
+        """Say what the component is doing inside operational, a robot_msgs `Activity`: ``Activity.IDLE``,
+        ``RUNNING``, ``SUCCEEDED`` or ``FAILED`` (BehaviorTree.CPP's NodeStatus), with its own detail: a dotted code
+        (``"homing.j2"``), one sentence and key values. Published on `status` at the end of this step, only if it
+        changed where the component is::
 
-        A utility the component runs sets it for you (``succeeded`` / ``failed``, code = the utility's name)."""
-        from robot_msgs.std.component_status import ACTIVITIES
+            self.set_activity(Activity.RUNNING, "homing.j2", "homing J2, 3 of 5", joint="j2")
 
-        if activity not in ACTIVITIES:
-            raise ValueError(f"activity must be one of {ACTIVITIES}, got {activity!r}")
-        self.state.activity, self.state.activity_code, self.state.activity_message = activity, code, message
+        A utility the component runs sets it for you (``SUCCEEDED`` / ``FAILED``, code = the utility's name)."""
+        try:  # WHY Activity(...): the enum names every legal word, a typo is refused here (the plain word still works)
+            activity = Activity(activity)
+        except ValueError:
+            raise ValueError(f"activity must be an Activity ({', '.join(a.value for a in Activity)}), got "
+                             f"{activity!r}") from None
+        self.state.activity, self.state.activity_code, self.state.activity_message = activity.value, code, message
         self.state.activity_values = {str(key): str(value) for key, value in values.items()}
 
     def run_utility(self, name: str, *, dry_run: bool) -> Any:
@@ -429,11 +434,12 @@ class RobotComponent(Component):
         except (KeyError, ValueError, TypeError) as error:  # an unknown utility is a KeyError (the PEP 0005 part outside)
             reason = error.args[0] if error.args else type(error).__name__
             if not isinstance(error, KeyError):  # WHY: an unknown name ran nothing; a utility that raised did fail
-                self.set_activity("failed", _activity_code(verb), str(reason))
+                self.set_activity(Activity.FAILED, _activity_code(verb), str(reason))
             return UserResponse(header=Header(**header, meta={"utility": verb}), request_id=request.request_id,
                                 status="refused", text=str(reason))
         if not result.dry_run:  # WHY: a dry run did nothing, so the component is still doing what it was
-            self.set_activity("succeeded" if result.ok else "failed", _activity_code(result.name), result.message,
+            self.set_activity(Activity.SUCCEEDED if result.ok else Activity.FAILED, _activity_code(result.name),
+                              result.message,
                               **{key: json.dumps(value) for key, value in result.values.items()})
         meta = {"utility": result.name, "ok": json.dumps(result.ok), "dry_run": json.dumps(result.dry_run),
                 **{f"value.{key}": json.dumps(value) for key, value in result.values.items()}}
@@ -619,8 +625,8 @@ class RobotComponent(Component):
         from robot_msgs.std import ComponentStatus, Header
 
         state = self.state
-        if state.activity == "running" and state.status != "operational":  # WHY: left operational mid-task
-            self.set_activity("failed", state.activity_code, f"interrupted: {state.status}.{state.sm_state}")
+        if state.activity == Activity.RUNNING and state.status != Mode.OPERATIONAL:  # WHY: left operational mid-task
+            self.set_activity(Activity.FAILED, state.activity_code, f"interrupted: {state.status}.{state.sm_state}")
         mode = state.status or "initialization"
         leaf = state.sm_state if state.sm_state and state.sm_state != mode else ""
         return ComponentStatus(header=Header(stamp=self.dx_clock(), meta=state.activity_values),

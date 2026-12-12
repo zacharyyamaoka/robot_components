@@ -17,7 +17,7 @@ requires-python = ">=3.12"
 # robot_state_machine"): the cell's status table is an SCXML file it steps (status.py, PEP 0004).
 # WHY robot-diagnostics too (Zach, Daily Note 2026-12-10: "lets have these live inside of the component"; PEP 0002
 # amendment 2026-12-10): each part type's diagnostics spec and observe / diagnose; it depends on robot_msgs alone.
-dependencies = ["robot-msgs>=0.40.0", "like-keras>=0.1.0", "robot-state-machine>=0.1.0",
+dependencies = ["robot-msgs>=0.41.0", "like-keras>=0.1.0", "robot-state-machine>=0.1.0",
                 "robot-diagnostics>=0.2.0"]
 
 [project.optional-dependencies]
