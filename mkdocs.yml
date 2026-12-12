@@ -27,6 +27,7 @@ nav:
       - Component ladder: reference/ladder.md
   - Explanation:
       - explanation/index.md
+      - Scope: explanation/scope.md
       - System: explanation/system.md
       - The cell: explanation/cell.md
       - Domain model: explanation/domain-model.md
@@ -37,6 +38,7 @@ hooks:
   - tools/mkdocs_hooks/decisions.py
   - tools/mkdocs_hooks/domain_model.py
   - tools/mkdocs_hooks/gallery_cards.py
+  - tools/mkdocs_hooks/hero.py
 extra_css:
   - stylesheets/extra.css
 extra_javascript:

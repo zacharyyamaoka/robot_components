@@ -41,3 +41,15 @@ name = "robot-diagnostics"
 url = "https://github.com/zacharyyamaoka/robot_diagnostics"
 kind = "ours"
 for = "each part type's diagnostics spec and observe / diagnose, run inside the component"
+
+[[built_on]]
+name = "robot-models-lib"
+url = "https://github.com/zacharyyamaoka/robot_models"
+kind = "ours"
+for = "the part models the hardware tree wraps by their Contract (the hardware extra)"
+
+[[built_on]]
+name = "robot-drivers"
+url = "https://github.com/zacharyyamaoka/robot_drivers"
+kind = "ours"
+for = "the reference drivers (IdealServo) the quick start and tests run inside a component (dev only)"
